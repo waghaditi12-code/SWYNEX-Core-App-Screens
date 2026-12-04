@@ -17,4 +17,4 @@ Core application screens for **StudySphere**, a study planner designed for schoo
 ## Internship Context
 - **Organization:** SWYNEX Technologies
 - **Task:** Task 2 — Core App Screens
--
+
