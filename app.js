@@ -8,6 +8,8 @@ const STORAGE_KEY = "studysphere_tasks_v2";
 const EXAM_STORAGE_KEY = "studysphere_exam_v1";
 const NOTES_STORAGE_KEY = "studysphere_notes_v1";
 const REMINDERS_STORAGE_KEY = "studysphere_reminders_v1";
+const ASSIGNMENTS_STORAGE_KEY = "studysphere_assignments_v1";
+const FLASHCARDS_STORAGE_KEY = "studysphere_flashcards_v1";
 const GOAL_STORAGE_KEY = "studysphere_daily_goal_mins";
 const WEEKLY_GOAL_KEY = "studysphere_weekly_goal_mins";
 const STREAK_STORAGE_KEY = "studysphere_streak_v1";
@@ -161,6 +163,8 @@ const state = {
   completedHistory: loadArrayStorage(HISTORY_STORAGE_KEY, []),
   notes: loadArrayStorage(NOTES_STORAGE_KEY, []),
   reminders: loadArrayStorage(REMINDERS_STORAGE_KEY, []),
+  assignments: loadArrayStorage(ASSIGNMENTS_STORAGE_KEY, []),
+  flashcards: loadArrayStorage(FLASHCARDS_STORAGE_KEY, []),
   dailyGoalMins: Number(localStorage.getItem(GOAL_STORAGE_KEY)) || 120,
   weeklyGoalMins: Number(localStorage.getItem(WEEKLY_GOAL_KEY)) || 600,
   streak: loadStreakData(),
@@ -183,7 +187,6 @@ const state = {
   timerRunning: false,
   studySeconds: Number(localStorage.getItem(STUDY_TIME_KEY)) || 0
 };
-
 /* =====================================
    STORAGE, STREAK & HISTORY HELPERS
 ===================================== */
@@ -241,6 +244,14 @@ function persistNotes() {
 
 function persistReminders() {
   localStorage.setItem(REMINDERS_STORAGE_KEY, JSON.stringify(state.reminders));
+}
+
+function persistAssignments() {
+  localStorage.setItem(ASSIGNMENTS_STORAGE_KEY, JSON.stringify(state.assignments));
+}
+
+function persistFlashcards() {
+  localStorage.setItem(FLASHCARDS_STORAGE_KEY, JSON.stringify(state.flashcards));
 }
 
 function saveExam() {
@@ -1013,6 +1024,12 @@ function renderWeeklyAnalytics() {
     container.appendChild(row);
   });
 }
+/* =====================================
+   REMINDERS, NOTES, ASSIGNMENTS & CARDS
+===================================== */
+
+const revealedFlashcardIds = new Set();
+
 function renderReminders() {
   const list = el("reminder-list");
   const badge = el("reminder-count-badge");
@@ -1159,6 +1176,149 @@ function resetNoteForm() {
   el("note-cancel-edit-btn").classList.add("hidden");
 }
 
+function renderAssignments() {
+  const list = el("assignments-list");
+  const badge = el("assignment-count-badge");
+  if (!list) return;
+  list.replaceChildren();
+
+  const pendingCount = state.assignments.filter((a) => !a.submitted).length;
+  if (badge) badge.textContent = `${pendingCount} Pending`;
+
+  if (state.assignments.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "task-meta";
+    empty.textContent = "No assignments added yet. Add deadlines above to stay on track.";
+    list.appendChild(empty);
+    return;
+  }
+
+  state.assignments.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = `assignment-item ${item.submitted ? "assignment-done" : ""}`;
+
+    const info = document.createElement("div");
+    const subBadge = document.createElement("span");
+    subBadge.className = "mini-badge";
+    subBadge.textContent = item.subject;
+
+    const title = document.createElement("p");
+    title.className = "assignment-title";
+    title.textContent = item.title;
+
+    const meta = document.createElement("p");
+    meta.className = "task-meta";
+    meta.textContent = `Due: ${item.dueDate} • Status: ${item.submitted ? "Submitted" : "Pending"}`;
+
+    info.append(subBadge, title, meta);
+
+    const actions = document.createElement("div");
+    actions.className = "assignment-actions";
+
+    const toggleBtn = document.createElement("button");
+    toggleBtn.type = "button";
+    toggleBtn.className = "btn-secondary";
+    toggleBtn.textContent = item.submitted ? "Undo" : "Mark Submitted";
+    toggleBtn.addEventListener("click", () => {
+      state.assignments = state.assignments.map((a) =>
+        a.id === item.id ? { ...a, submitted: !a.submitted } : a
+      );
+      persistAssignments();
+      renderAssignments();
+    });
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "action-btn delete-btn";
+    delBtn.textContent = "Delete";
+    delBtn.addEventListener("click", () => {
+      state.assignments = state.assignments.filter((a) => a.id !== item.id);
+      persistAssignments();
+      renderAssignments();
+    });
+
+    actions.append(toggleBtn, delBtn);
+    row.append(info, actions);
+    list.appendChild(row);
+  });
+}
+
+function renderFlashcards() {
+  const list = el("flashcards-list");
+  const badge = el("flashcard-count-badge");
+  if (!list) return;
+  list.replaceChildren();
+
+  if (badge) {
+    badge.textContent = `${state.flashcards.length} ${state.flashcards.length === 1 ? "Card" : "Cards"}`;
+  }
+
+  if (state.flashcards.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "task-meta";
+    empty.textContent = "No flashcards yet. Add a question and answer above to start active recall.";
+    list.appendChild(empty);
+    return;
+  }
+
+  state.flashcards.forEach((card) => {
+    const isRevealed = revealedFlashcardIds.has(card.id);
+    const item = document.createElement("div");
+    item.className = "flashcard-item";
+
+    const contentWrap = document.createElement("div");
+    const subBadge = document.createElement("span");
+    subBadge.className = "mini-badge";
+    subBadge.textContent = card.subject;
+
+    const qEl = document.createElement("p");
+    qEl.className = "flashcard-q";
+    qEl.textContent = card.question;
+
+    contentWrap.append(subBadge, qEl);
+
+    if (isRevealed) {
+      const aEl = document.createElement("p");
+      aEl.className = "flashcard-a";
+      aEl.textContent = card.answer;
+      contentWrap.appendChild(aEl);
+    } else {
+      const hintEl = document.createElement("p");
+      hintEl.className = "task-meta";
+      hintEl.textContent = "Answer hidden — tap Flip to reveal";
+      contentWrap.appendChild(hintEl);
+    }
+
+    const actionsWrap = document.createElement("div");
+    actionsWrap.className = "flashcard-actions";
+
+    const flipBtn = document.createElement("button");
+    flipBtn.type = "button";
+    flipBtn.className = "btn-secondary";
+    flipBtn.textContent = isRevealed ? "Hide" : "Flip";
+    flipBtn.addEventListener("click", () => {
+      if (revealedFlashcardIds.has(card.id)) revealedFlashcardIds.delete(card.id);
+      else revealedFlashcardIds.add(card.id);
+      renderFlashcards();
+    });
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "action-btn delete-btn";
+    delBtn.textContent = "Delete";
+    delBtn.addEventListener("click", () => {
+      state.flashcards = state.flashcards.filter((c) => c.id !== card.id);
+      revealedFlashcardIds.delete(card.id);
+      persistFlashcards();
+      renderFlashcards();
+    });
+
+    actionsWrap.append(flipBtn, delBtn);
+    item.append(contentWrap, actionsWrap);
+    list.appendChild(item);
+  });
+}
+
 function renderAll() {
   renderWeekStrip();
   renderHome();
@@ -1166,14 +1326,18 @@ function renderAll() {
   renderSchedule();
   renderMonthlyCalendar();
   renderReminders();
+  renderAssignments();
   renderProgress();
   renderWeeklyAnalytics();
   renderCompletedHistory();
   renderAchievements();
   renderNotes();
+  renderFlashcards();
 }
+/* =====================================
+   FOCUS TIMER, BACKUP, EXPORT & THEME
+===================================== */
 
-/* FOCUS TIMER, BACKUP, EXPORT & THEME */
 function syncTimerClock() {
   const modeMins = Math.max(1, Number(el("timer-mode").value) || 25);
   const totalSec = modeMins * 60;
@@ -1239,6 +1403,8 @@ function downloadJsonBackup() {
     completedHistory: state.completedHistory,
     notes: state.notes,
     reminders: state.reminders,
+    assignments: state.assignments,
+    flashcards: state.flashcards,
     exam: state.exam
   };
 
@@ -1262,7 +1428,7 @@ function exportStudyReportPdf() {
     `Active Study Time: ${formatHoursMinutes(activeMins * 60)}`,
     `Streak: ${state.streak.count || 0} days`,
     `Daily Goal: ${state.dailyGoalMins}m | Weekly Goal: ${state.weeklyGoalMins}m`,
-    `Saved Notes: ${state.notes.length}`
+    `Saved Notes: ${state.notes.length} | Flashcards: ${state.flashcards.length}`
   ].join("\n");
 
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1410,6 +1576,27 @@ function bindEvents() {
     renderReminders();
   });
 
+  if (el("assignment-form")) {
+    el("assignment-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = el("assign-title-input").value.trim();
+      const subject = el("assign-subject-select").value;
+      const dueDate = el("assign-due-input").value;
+      if (!title || !dueDate) return;
+
+      state.assignments.unshift({
+        id: Date.now(),
+        title,
+        subject,
+        dueDate,
+        submitted: false
+      });
+      persistAssignments();
+      el("assignment-form").reset();
+      renderAssignments();
+    });
+  }
+
   el("note-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const title = el("note-title-input").value.trim();
@@ -1436,6 +1623,26 @@ function bindEvents() {
     state.notesSearchQuery = e.target.value;
     renderNotes();
   });
+
+  if (el("flashcard-form")) {
+    el("flashcard-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const question = el("fc-question-input").value.trim();
+      const subject = el("fc-subject-select").value;
+      const answer = el("fc-answer-input").value.trim();
+      if (!question || !answer) return;
+
+      state.flashcards.unshift({
+        id: Date.now(),
+        question,
+        subject,
+        answer
+      });
+      persistFlashcards();
+      el("flashcard-form").reset();
+      renderFlashcards();
+    });
+  }
 
   el("profile-form").addEventListener("submit", (e) => {
     e.preventDefault();

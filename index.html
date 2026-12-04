@@ -171,7 +171,7 @@
         <button type="button" class="link-btn" data-nav="screen-schedule">See All</button>
       </div>
       <div id="home-task-list" class="task-list"></div>
-      </section>
+    </section>
 
     <!-- PLANNER / SCHEDULE SCREEN -->
     <section id="screen-schedule" class="screen">
@@ -250,8 +250,35 @@
 
         <div id="reminder-list" class="reminder-list"></div>
       </div>
-    </section>
 
+      <!-- ASSIGNMENT MANAGER CARD -->
+      <div class="card assignments-card">
+        <div class="section-mini-header">
+          <h3>📚 Assignment Manager</h3>
+          <span id="assignment-count-badge" class="mini-badge">0 Pending</span>
+        </div>
+
+        <form id="assignment-form" class="form-stack">
+          <div class="note-row">
+            <input id="assign-title-input" type="text" placeholder="Assignment title (e.g. OS Process Sync Lab)" required />
+            <select id="assign-subject-select" aria-label="Assignment subject">
+              <option value="Theory of Computation">Theory of Computation</option>
+              <option value="Operating Systems">Operating Systems</option>
+              <option value="Java Programming">Java Programming</option>
+              <option value="Web Development">Web Development</option>
+              <option value="Mathematics">Mathematics</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="two-col">
+            <input id="assign-due-input" type="date" required />
+            <button type="submit" class="btn-primary">Add Assignment</button>
+          </div>
+        </form>
+
+        <div id="assignments-list" class="assignments-list"></div>
+      </div>
+    </section>
     <!-- PROGRESS & PRACTICE SCREEN -->
     <section id="screen-progress" class="screen">
       <header class="top-bar">
@@ -339,6 +366,7 @@
       </div>
       <div id="subject-breakdown" class="subject-list"></div>
     </section>
+
     <!-- NOTES & PROFILE SCREEN -->
     <section id="screen-notes-profile" class="screen">
       <header class="top-bar">
@@ -376,6 +404,32 @@
 
         <input id="notes-search-input" type="search" class="notes-search" placeholder="Search saved notes..." />
         <div id="notes-list" class="notes-list"></div>
+      </div>
+
+      <!-- SMART FLASHCARDS CARD -->
+      <div class="card flashcards-card">
+        <div class="section-mini-header">
+          <h3>🃏 Smart Flashcards</h3>
+          <span id="flashcard-count-badge" class="mini-badge">0 Cards</span>
+        </div>
+
+        <form id="flashcard-form" class="form-stack">
+          <div class="note-row">
+            <input id="fc-question-input" type="text" placeholder="Front / Question (e.g. What is Deadlock?)" required />
+            <select id="fc-subject-select" aria-label="Flashcard subject">
+              <option value="Theory of Computation">Theory of Computation</option>
+              <option value="Operating Systems">Operating Systems</option>
+              <option value="Java Programming">Java Programming</option>
+              <option value="Web Development">Web Development</option>
+              <option value="Mathematics">Mathematics</option>
+              <option value="General">General</option>
+            </select>
+          </div>
+          <textarea id="fc-answer-input" rows="2" placeholder="Back / Answer or key point..." required></textarea>
+          <button type="submit" class="btn-primary">Add Flashcard</button>
+        </form>
+
+        <div id="flashcards-list" class="flashcards-list"></div>
       </div>
 
       <!-- PROFILE, STORAGE & SETTINGS CARD -->
@@ -534,7 +588,7 @@
 
   <script src="app.js"></script>
   <footer class="site-footer">
-  <p>&copy; 2026 Aditi Wagh. All rights reserved.</p>
-</footer>
+    <p>&copy; 2026 Aditi Wagh. All rights reserved.</p>
+  </footer>
 </body>
 </html>
