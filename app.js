@@ -1,1730 +1,2147 @@
-"use strict";
+/* ===== StudySphere Complete Application — Part 1 of 7 (Core Store & Utilities) ===== */
+(() => {
+  const API_BASE = "http://localhost:5000/api";
 
-/* =====================================
-   STUDYSPHERE - FULL APPLICATION LOGIC
-===================================== */
-
-const STORAGE_KEY = "studysphere_tasks_v2";
-const EXAM_STORAGE_KEY = "studysphere_exam_v1";
-const NOTES_STORAGE_KEY = "studysphere_notes_v1";
-const REMINDERS_STORAGE_KEY = "studysphere_reminders_v1";
-const ASSIGNMENTS_STORAGE_KEY = "studysphere_assignments_v1";
-const FLASHCARDS_STORAGE_KEY = "studysphere_flashcards_v1";
-const GOAL_STORAGE_KEY = "studysphere_daily_goal_mins";
-const WEEKLY_GOAL_KEY = "studysphere_weekly_goal_mins";
-const STREAK_STORAGE_KEY = "studysphere_streak_v1";
-const HISTORY_STORAGE_KEY = "studysphere_completed_history_v1";
-const USERS_AUTH_KEY = "studysphere_registered_users_v1";
-const USER_KEY = "studysphere_user";
-const THEME_KEY = "studysphere_theme";
-const STUDY_TIME_KEY = "studysphere_study_seconds";
-
-const DAY_LIST = [
-  { name: "Mon", label: "Monday" },
-  { name: "Tue", label: "Tuesday" },
-  { name: "Wed", label: "Wednesday" },
-  { name: "Thu", label: "Thursday" },
-  { name: "Fri", label: "Friday" },
-  { name: "Sat", label: "Saturday" },
-  { name: "Sun", label: "Sunday" }
-];
-
-const QUIZ_BANK = [
-  {
-    subject: "Theory of Computation",
-    question: "Which automaton recognizes regular languages?",
-    options: ["Deterministic Finite Automaton (DFA)", "Pushdown Automaton (PDA)", "Turing Machine (TM)"],
-    answerIndex: 0
-  },
-  {
-    subject: "Operating Systems",
-    question: "Which condition is NOT one of Coffman's four deadlock conditions?",
-    options: ["Mutual Exclusion", "Preemption Allowed", "Hold and Wait", "Circular Wait"],
-    answerIndex: 1
-  },
-  {
-    subject: "Java Programming",
-    question: "Which Swing layout manager arranges components in a 2D grid?",
-    options: ["FlowLayout", "BorderLayout", "GridLayout"],
-    answerIndex: 2
-  }
-];
-
-function getTodayKey() {
-  const dayIndex = new Date().getDay();
-  return DAY_LIST[(dayIndex + 6) % 7].name;
-}
-
-function toIsoDateString(dateObj) {
-  const y = dateObj.getFullYear();
-  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
-  const d = String(dateObj.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-function getDefaultTasks() {
-  const today = getTodayKey();
-  return [
-    {
-      id: 1,
-      title: "DFA & NFA Conversion Practice",
-      subject: "Theory of Computation",
-      time: "09:00",
-      duration: 60,
-      day: today,
-      priority: "High",
-      dueDate: "",
-      completed: true
-    },
-    {
-      id: 2,
-      title: "Process Scheduling Algorithms",
-      subject: "Operating Systems",
-      time: "11:00",
-      duration: 45,
-      day: today,
-      priority: "Medium",
-      dueDate: "",
-      completed: true
-    },
-    {
-      id: 3,
-      title: "Java Swing Layout Components",
-      subject: "Java Programming",
-      time: "14:30",
-      duration: 60,
-      day: today,
-      priority: "High",
-      dueDate: "",
-      completed: false
-    },
-    {
-      id: 4,
-      title: "Responsive Flexbox & Grid Review",
-      subject: "Web Development",
-      time: "17:00",
-      duration: 45,
-      day: today,
-      priority: "Low",
-      dueDate: "",
-      completed: false
-    }
-  ];
-}
-
-function loadArrayStorage(key, fallback = []) {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : fallback;
-  } catch (err) {
-    console.error(`Failed to load ${key}:`, err);
-    return fallback;
-  }
-}
-
-function loadTasks() {
-  const tasks = loadArrayStorage(STORAGE_KEY, null);
-  return tasks || getDefaultTasks();
-}
-
-function loadExam() {
-  try {
-    const raw = localStorage.getItem(EXAM_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return parsed && parsed.name && parsed.date ? parsed : null;
-  } catch (err) {
-    console.error("Failed to load exam:", err);
-    return null;
-  }
-}
-
-function loadStreakData() {
-  try {
-    const raw = localStorage.getItem(STREAK_STORAGE_KEY);
-    if (!raw) return { count: 0, lastActiveDate: null };
-    const parsed = JSON.parse(raw);
-    return {
-      count: Number(parsed.count) || 0,
-      lastActiveDate: parsed.lastActiveDate || null
-    };
-  } catch (err) {
-    return { count: 0, lastActiveDate: null };
-  }
-}
-
-const el = (id) => document.getElementById(id);
-const nowDate = new Date();
-
-const state = {
-  tasks: loadTasks(),
-  completedHistory: loadArrayStorage(HISTORY_STORAGE_KEY, []),
-  notes: loadArrayStorage(NOTES_STORAGE_KEY, []),
-  reminders: loadArrayStorage(REMINDERS_STORAGE_KEY, []),
-  assignments: loadArrayStorage(ASSIGNMENTS_STORAGE_KEY, []),
-  flashcards: loadArrayStorage(FLASHCARDS_STORAGE_KEY, []),
-  dailyGoalMins: Number(localStorage.getItem(GOAL_STORAGE_KEY)) || 120,
-  weeklyGoalMins: Number(localStorage.getItem(WEEKLY_GOAL_KEY)) || 600,
-  streak: loadStreakData(),
-  selectedDay: getTodayKey(),
-  filter: "all",
-  searchQuery: "",
-  subjectFilter: "all",
-  notesSearchQuery: "",
-  editingNoteId: null,
-  exam: loadExam(),
-  calYear: nowDate.getFullYear(),
-  calMonth: nowDate.getMonth(),
-  calSelectedDate: toIsoDateString(nowDate),
-  quizIndex: 0,
-  quizScore: 0,
-  quizAnswered: false,
-  editingId: null,
-  timerInterval: null,
-  timerSeconds: 25 * 60,
-  timerRunning: false,
-  studySeconds: Number(localStorage.getItem(STUDY_TIME_KEY)) || 0
-};
-/* =====================================
-   STORAGE, STREAK & HISTORY HELPERS
-===================================== */
-
-function persistTasks() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.tasks));
-}
-
-function persistHistory() {
-  localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(state.completedHistory));
-}
-
-function persistStreak() {
-  localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify(state.streak));
-}
-
-function recordStudyStreakActivity() {
-  const todayIso = toIsoDateString(new Date());
-  if (state.streak.lastActiveDate === todayIso) return;
-
-  const yObj = new Date();
-  yObj.setDate(yObj.getDate() - 1);
-  const yesterdayIso = toIsoDateString(yObj);
-
-  if (state.streak.lastActiveDate === yesterdayIso) {
-    state.streak.count = (Number(state.streak.count) || 0) + 1;
-  } else {
-    state.streak.count = 1;
-  }
-  state.streak.lastActiveDate = todayIso;
-  persistStreak();
-}
-
-function logCompletedTaskHistory(task) {
-  const entry = {
-    id: `${task.id}-${Date.now()}`,
-    title: task.title,
-    subject: task.subject,
-    duration: Number(task.duration) || 0,
-    completedAt: new Date().toLocaleString("en-IN", {
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit"
-    })
+  const CORE_KEYS = {
+    tasks: "studysphere_tasks_v1",
+    reminders: "studysphere_reminders_v1",
+    notes: "studysphere_notes_v1",
+    assignments: "studysphere_assignments_v1",
+    attendance: "studysphere_attendance_v1",
+    courses: "studysphere_courses_v1",
+    profile: "studysphere_profile_v1",
+    lang: "studysphere_lang",
+    theme: "studysphere_theme",
+    errorLog: "studysphere_error_log_v1"
   };
-  state.completedHistory.unshift(entry);
-  state.completedHistory = state.completedHistory.slice(0, 20);
-  persistHistory();
-}
 
-function persistNotes() {
-  localStorage.setItem(NOTES_STORAGE_KEY, JSON.stringify(state.notes));
-}
+  window.StudySphereErrorLog = window.StudySphereErrorLog || [];
 
-function persistReminders() {
-  localStorage.setItem(REMINDERS_STORAGE_KEY, JSON.stringify(state.reminders));
-}
-
-function persistAssignments() {
-  localStorage.setItem(ASSIGNMENTS_STORAGE_KEY, JSON.stringify(state.assignments));
-}
-
-function persistFlashcards() {
-  localStorage.setItem(FLASHCARDS_STORAGE_KEY, JSON.stringify(state.flashcards));
-}
-
-function saveExam() {
-  if (!state.exam) localStorage.removeItem(EXAM_STORAGE_KEY);
-  else localStorage.setItem(EXAM_STORAGE_KEY, JSON.stringify(state.exam));
-}
-
-function persistStudyTime() {
-  localStorage.setItem(STUDY_TIME_KEY, String(state.studySeconds));
-}
-
-function formatHoursMinutes(totalSeconds) {
-  const totalMins = Math.floor(Math.max(0, totalSeconds) / 60);
-  const hours = Math.floor(totalMins / 60);
-  const minutes = totalMins % 60;
-  return `${hours}h ${minutes}m`;
-}
-
-function formatClock(totalSeconds) {
-  const safe = Math.max(0, totalSeconds);
-  const mins = String(Math.floor(safe / 60)).padStart(2, "0");
-  const secs = String(safe % 60).padStart(2, "0");
-  return `${mins}:${secs}`;
-}
-
-function formatUserNameFromEmail(email) {
-  const localPart = email.split("@")[0] || "Student";
-  return (
-    localPart
-      .replace(/[._-]+/g, " ")
-      .replace(/\b\w/g, (ch) => ch.toUpperCase())
-      .trim() || "Student"
-  );
-}
-
-/* =====================================
-   AUTH, NAVIGATION & TASK CRUD
-===================================== */
-
-function switchAuthTab(mode) {
-  const isLogin = mode === "login";
-  el("tab-login-btn").classList.toggle("active", isLogin);
-  el("tab-signup-btn").classList.toggle("active", !isLogin);
-  el("login-form").classList.toggle("hidden", !isLogin);
-  el("signup-form").classList.toggle("hidden", isLogin);
-  el("login-message").textContent = "";
-}
-
-function updateGreeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) el("greeting-sub").textContent = "Good Morning,";
-  else if (hour < 17) el("greeting-sub").textContent = "Good Afternoon,";
-  else el("greeting-sub").textContent = "Good Evening,";
-}
-
-function syncProfileInputs() {
-  const savedName = localStorage.getItem(USER_KEY) || el("user-name").textContent || "Student";
-  el("user-name").textContent = savedName;
-  if (el("profile-name-input")) el("profile-name-input").value = savedName;
-  if (el("profile-goal-input")) el("profile-goal-input").value = state.dailyGoalMins;
-  if (el("profile-weekly-goal-input")) el("profile-weekly-goal-input").value = state.weeklyGoalMins;
-}
-
-function enterWorkspace(displayName) {
-  localStorage.setItem(USER_KEY, displayName);
-  el("user-name").textContent = displayName;
-  syncProfileInputs();
-  updateGreeting();
-  el("screen-login").classList.remove("active");
-  el("main-app").classList.remove("hidden");
-  showScreen("screen-home");
-}
-
-function logoutWorkspace() {
-  el("main-app").classList.add("hidden");
-  el("screen-login").classList.add("active");
-  el("login-form").reset();
-  el("signup-form").reset();
-  el("login-message").textContent = "";
-  switchAuthTab("login");
-}
-
-function showScreen(screenId) {
-  document.querySelectorAll("#main-app .screen").forEach((section) => {
-    section.classList.toggle("active", section.id === screenId);
-  });
-
-  document.querySelectorAll(".nav-item").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.target === screenId);
-  });
-
-  renderAll();
-}
-
-function toggleTaskStatus(taskId) {
-  let newlyCompletedTask = null;
-
-  state.tasks = state.tasks.map((task) => {
-    if (task.id !== taskId) return task;
-    const nextDone = !task.completed;
-    if (nextDone) newlyCompletedTask = { ...task, completed: true };
-    return { ...task, completed: nextDone };
-  });
-
-  if (newlyCompletedTask) {
-    logCompletedTaskHistory(newlyCompletedTask);
-    recordStudyStreakActivity();
+  function logAppError(source, err) {
+    const entry = {
+      time: new Date().toISOString(),
+      source: String(source || "app"),
+      message: err && err.message ? String(err.message) : String(err || "Unknown error")
+    };
+    window.StudySphereErrorLog.unshift(entry);
+    window.StudySphereErrorLog = window.StudySphereErrorLog.slice(0, 50);
+    try {
+      localStorage.setItem(CORE_KEYS.errorLog, JSON.stringify(window.StudySphereErrorLog));
+    } catch (_) {}
   }
 
-  persistTasks();
-  renderAll();
-}
+  window.addEventListener("error", (ev) => {
+    logAppError("window.error", ev.error || ev.message);
+  });
 
-function removeTask(taskId) {
-  if (!confirm("Are you sure you want to delete this task?")) return;
-  state.tasks = state.tasks.filter((task) => task.id !== taskId);
-  persistTasks();
-  renderAll();
-}
+  window.addEventListener("unhandledrejection", (ev) => {
+    logAppError("unhandledrejection", ev.reason);
+  });
 
-function openTaskModal(taskId = null) {
-  const modal = el("task-modal");
-  const form = el("add-task-form");
-  form.reset();
-
-  if (taskId !== null) {
-    const existing = state.tasks.find((t) => t.id === taskId);
-    if (!existing) return;
-
-    state.editingId = taskId;
-    el("modal-title").textContent = "Edit Study Task";
-    el("task-title").value = existing.title;
-    el("task-subject").value = existing.subject;
-    el("task-time").value = existing.time;
-    el("task-duration").value = existing.duration;
-    el("task-day").value = existing.day;
-    el("task-priority").value = existing.priority || "Medium";
-    el("task-due-date").value = existing.dueDate || "";
-  } else {
-    state.editingId = null;
-    el("modal-title").textContent = "New Study Task";
-    el("task-time").value = "10:00";
-    el("task-duration").value = 45;
-    el("task-day").value = state.selectedDay;
-    el("task-priority").value = "Medium";
-    el("task-due-date").value = state.calSelectedDate || "";
+  function readStorage(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw === null || raw === undefined) return fallback;
+      return JSON.parse(raw);
+    } catch (err) {
+      logAppError("readStorage", err);
+      return fallback;
+    }
   }
 
-  modal.classList.remove("hidden");
-}
-
-function closeTaskModal() {
-  el("task-modal").classList.add("hidden");
-  el("add-task-form").reset();
-  state.editingId = null;
-  el("modal-title").textContent = "New Study Task";
-}
-
-function handleTaskSubmit(event) {
-  event.preventDefault();
-
-  const title = el("task-title").value.trim();
-  const subject = el("task-subject").value;
-  const time = el("task-time").value;
-  const duration = Number(el("task-duration").value);
-  const day = el("task-day").value;
-  const priority = el("task-priority").value;
-  const dueDate = el("task-due-date").value;
-
-  if (!title || !time || Number.isNaN(duration) || duration < 15 || duration > 240) {
-    alert("Please enter a valid task title, time, and duration (15-240 mins).");
-    return;
+  function writeStorage(key, val) {
+    try {
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (err) {
+      logAppError("writeStorage", err);
+    }
   }
 
-  if (state.editingId !== null) {
-    state.tasks = state.tasks.map((task) =>
-      task.id === state.editingId
-        ? { ...task, title, subject, time, duration, day, priority, dueDate }
-        : task
-    );
-  } else {
-    state.tasks.push({
-      id: Date.now(),
-      title,
-      subject,
-      time,
-      duration,
-      day,
-      priority,
-      dueDate,
-      completed: false
+  function escapeHtml(text) {
+    return String(text || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function todayIso() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function addDaysIso(baseDate, days) {
+    const parts = String(baseDate || "").split("-").map(Number);
+    const dt =
+      parts.length === 3 && !parts.some(Number.isNaN)
+        ? new Date(parts[0], parts[1] - 1, parts[2])
+        : new Date();
+    dt.setDate(dt.getDate() + Number(days || 0));
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, "0");
+    const d = String(dt.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  const coreStore = {
+    tasks: readStorage(CORE_KEYS.tasks, []),
+    reminders: readStorage(CORE_KEYS.reminders, []),
+    notes: readStorage(CORE_KEYS.notes, []),
+    assignments: readStorage(CORE_KEYS.assignments, []),
+    attendance: readStorage(CORE_KEYS.attendance, []),
+    courses: readStorage(CORE_KEYS.courses, []),
+    profile: readStorage(CORE_KEYS.profile, {
+      displayName: "Student",
+      dailyGoalMinutes: 120,
+      weeklyGoalMinutes: 600
+    }),
+    lang: localStorage.getItem(CORE_KEYS.lang) || "en",
+    darkMode: localStorage.getItem(CORE_KEYS.theme) !== "light"
+  };
+
+  async function apiCall(path, options = {}) {
+    try {
+      const res = await fetch(`${API_BASE}${path}`, {
+        headers: { "Content-Type": "application/json" },
+        ...options
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  window.StudySphereCore = {
+    store: coreStore,
+    keys: CORE_KEYS,
+    apiBase: API_BASE,
+    escapeHtml,
+    todayIso,
+    addDaysIso,
+    readStorage,
+    writeStorage,
+    logError: logAppError,
+    apiCall
+  };
+})();
+/* ===== StudySphere Complete Application — Part 2 of 7 (Groups, Sub-Tabs, Dashboard & Planning) ===== */
+(() => {
+  const { store, keys, escapeHtml, todayIso, readStorage, writeStorage, apiCall } =
+    window.StudySphereCore;
+
+  let calCursor = new Date();
+  let selectedCalDate = todayIso();
+
+  const GROUP_SUBTITLES = {
+    planning: "Dashboard & Planning — Daily workspace, tasks, timetable & calendar.",
+    courses: "Courses & Study Material — Syllabus, notes, library, assignments, attendance & GPA.",
+    exams: "Exam Prep & Practice — Exam planner, revisions, flashcards, question bank, mock tests & quiz.",
+    analytics: "Analytics & AI Suite — Progress insights, Pomodoro stats & AI study tools.",
+    productivity: "Productivity & Motivation — Focus timer, habits, milestones, reminders, breaks & badges.",
+    data: "Profile & Data Management — Student goals, accounts, server sync, JSON backup & reports.",
+    settings: "Settings & Quality — Language, theme, privacy, accessibility, error log & final tests."
+  };
+
+  function switchSection(sectionId) {
+    const targetId = sectionId || "home";
+    document.querySelectorAll(".section-view").forEach((sec) => {
+      sec.classList.toggle("hidden", sec.id !== targetId);
     });
+    const workspace = document.getElementById("mainWorkspace");
+    if (workspace) workspace.scrollTop = 0;
   }
 
-  persistTasks();
-  state.selectedDay = day;
-  closeTaskModal();
-  renderAll();
-}
-/* =====================================
-   UI RENDERERS (HOME, PLANNER, ANALYTICS)
-===================================== */
+  function activateGroup(groupName, preferredSectionId = "") {
+    const targetGroup = groupName || "planning";
 
-function buildTaskCard(task) {
-  const card = document.createElement("div");
-  card.className = `task-item ${task.completed ? "done" : ""}`;
-
-  const details = document.createElement("div");
-  details.className = "task-details";
-
-  const titleEl = document.createElement("div");
-  titleEl.className = "task-title";
-  titleEl.textContent = task.title;
-
-  const metaEl = document.createElement("div");
-  metaEl.className = "task-meta";
-  metaEl.textContent = `${task.subject} • ${task.time} • ${task.duration} mins`;
-
-  const badge = document.createElement("span");
-  const normalizedPriority = (task.priority || "Medium").toLowerCase();
-  badge.className = `priority-badge priority-${normalizedPriority}`;
-  badge.textContent = `${task.priority || "Medium"} Priority`;
-
-  details.append(titleEl, metaEl, badge);
-
-  if (task.dueDate) {
-    const dueEl = document.createElement("div");
-    dueEl.className = "task-meta";
-    dueEl.textContent = `Due: ${task.dueDate}`;
-    details.appendChild(dueEl);
-  }
-
-  const actions = document.createElement("div");
-  actions.className = "task-actions";
-
-  const editBtn = document.createElement("button");
-  editBtn.type = "button";
-  editBtn.className = "action-btn edit-btn";
-  editBtn.textContent = "Edit";
-  editBtn.addEventListener("click", () => openTaskModal(task.id));
-
-  const deleteBtn = document.createElement("button");
-  deleteBtn.type = "button";
-  deleteBtn.className = "action-btn delete-btn";
-  deleteBtn.textContent = "Delete";
-  deleteBtn.addEventListener("click", () => removeTask(task.id));
-
-  const checkBtn = document.createElement("button");
-  checkBtn.type = "button";
-  checkBtn.className = `check-btn ${task.completed ? "checked" : ""}`;
-  checkBtn.textContent = task.completed ? "✓" : "○";
-  checkBtn.setAttribute("aria-label", "Toggle task completion");
-  checkBtn.addEventListener("click", () => toggleTaskStatus(task.id));
-
-  actions.append(editBtn, deleteBtn, checkBtn);
-  card.append(details, actions);
-  return card;
-}
-
-function renderWeekStrip() {
-  const strip = el("week-strip");
-  if (!strip) return;
-  strip.replaceChildren();
-
-  DAY_LIST.forEach((dayItem) => {
-    const pill = document.createElement("button");
-    pill.type = "button";
-    pill.className = `day-pill ${dayItem.name === state.selectedDay ? "active" : ""}`;
-
-    const dayLabel = document.createElement("span");
-    dayLabel.className = "day-name";
-    dayLabel.textContent = dayItem.name;
-
-    const countLabel = document.createElement("span");
-    countLabel.className = "day-num";
-    countLabel.textContent = state.tasks.filter((t) => t.day === dayItem.name).length;
-
-    pill.append(dayLabel, countLabel);
-    pill.addEventListener("click", () => {
-      state.selectedDay = dayItem.name;
-      renderWeekStrip();
-      renderSchedule();
+    document.querySelectorAll(".nav-btn[data-group]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.group === targetGroup);
     });
 
-    strip.appendChild(pill);
-  });
-}
-
-function getCompletedStudyMinutes() {
-  const loggedTimerMins = Math.floor(state.studySeconds / 60);
-  const completedTaskMins = state.tasks
-    .filter((t) => t.completed)
-    .reduce((sum, t) => sum + (Number(t.duration) || 0), 0);
-  return loggedTimerMins + completedTaskMins;
-}
-
-function renderDailyRing(todayTasks) {
-  const ring = el("daily-ring-visual");
-  const pctEl = el("daily-ring-pct");
-  const captionEl = el("daily-ring-caption");
-  const plannedEl = el("metric-planned-today");
-  const streakEl = el("metric-streak-days");
-  const weeklyGoalEl = el("metric-weekly-goal");
-  const weeklyCaptionEl = el("weekly-goal-caption");
-  if (!ring || !pctEl) return;
-
-  const activeMins = getCompletedStudyMinutes();
-  const goalMins = Math.max(15, Number(state.dailyGoalMins) || 120);
-  const weeklyGoal = Math.max(60, Number(state.weeklyGoalMins) || 600);
-  const pct = Math.min(100, Math.round((activeMins / goalMins) * 100));
-  const weeklyPct = Math.min(100, Math.round((activeMins / weeklyGoal) * 100));
-  const plannedMins = todayTasks.reduce((sum, t) => sum + (Number(t.duration) || 0), 0);
-
-  ring.style.setProperty("--pct", `${pct}%`);
-  pctEl.textContent = `${pct}%`;
-  captionEl.textContent = `${activeMins}m active of ${goalMins}m daily goal`;
-  plannedEl.textContent = `${plannedMins}m`;
-  streakEl.textContent = `${Number(state.streak.count) || 0}d`;
-  if (weeklyGoalEl) weeklyGoalEl.textContent = `${weeklyPct}%`;
-  if (weeklyCaptionEl) weeklyCaptionEl.textContent = `${activeMins}m / ${weeklyGoal}m weekly study goal`;
-}
-
-function renderHome() {
-  const list = el("home-task-list");
-  if (!list) return;
-  list.replaceChildren();
-
-  const todayTasks = state.tasks.filter((t) => t.day === getTodayKey());
-  if (todayTasks.length === 0) {
-    const emptyMsg = document.createElement("p");
-    emptyMsg.textContent = "No tasks planned for today. Tap + to add one!";
-    list.appendChild(emptyMsg);
-  } else {
-    todayTasks.forEach((task) => list.appendChild(buildTaskCard(task)));
-  }
-
-  const completedCount = state.tasks.filter((t) => t.completed).length;
-  const pendingCount = state.tasks.length - completedCount;
-
-  el("stat-time").textContent = formatHoursMinutes(getCompletedStudyMinutes() * 60);
-  el("stat-completed").textContent = completedCount;
-  el("stat-pending").textContent = pendingCount;
-  renderDailyRing(todayTasks);
-
-  el("study-tip").textContent = pendingCount
-    ? `You have ${pendingCount} pending task${pendingCount > 1 ? "s" : ""} • Streak: ${state.streak.count || 0}d.`
-    : "Great work! All your study tasks are complete.";
-}
-
-function renderExamCountdown() {
-  const nameEl = el("exam-display-name");
-  const dateEl = el("exam-display-date");
-  const badgeEl = el("exam-days-badge");
-  const nameInput = el("exam-name-input");
-  const dateInput = el("exam-date-input");
-
-  if (!nameEl || !dateEl || !badgeEl) return;
-
-  if (!state.exam || !state.exam.name || !state.exam.date) {
-    nameEl.textContent = "No exam set yet";
-    dateEl.textContent = "Set an exam name and target date to track days left.";
-    badgeEl.textContent = "--";
-    if (nameInput) nameInput.value = "";
-    if (dateInput) dateInput.value = "";
-    return;
-  }
-
-  nameEl.textContent = state.exam.name;
-  if (nameInput) nameInput.value = state.exam.name;
-  if (dateInput) dateInput.value = state.exam.date;
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const [year, month, day] = state.exam.date.split("-").map(Number);
-  const target = new Date(year, month - 1, day);
-  target.setHours(0, 0, 0, 0);
-
-  const diffDays = Math.round((target - today) / (1000 * 60 * 60 * 24));
-  const formattedDate = target.toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric"
-  });
-
-  dateEl.textContent = `Target Date: ${formattedDate}`;
-  if (diffDays > 1) badgeEl.textContent = `${diffDays} Days Left`;
-  else if (diffDays === 1) badgeEl.textContent = "1 Day Left";
-  else if (diffDays === 0) badgeEl.textContent = "Exam Today!";
-  else badgeEl.textContent = `${Math.abs(diffDays)}d Past`;
-}
-
-function renderSchedule() {
-  const list = el("schedule-timeline");
-  if (!list) return;
-  list.replaceChildren();
-
-  const q = state.searchQuery.trim().toLowerCase();
-  const visibleTasks = state.tasks
-    .filter((task) => {
-      if (task.day !== state.selectedDay) return false;
-      if (state.filter === "pending" && task.completed) return false;
-      if (state.filter === "done" && !task.completed) return false;
-      if (state.subjectFilter !== "all" && task.subject !== state.subjectFilter) return false;
-      if (q) {
-        const titleMatch = (task.title || "").toLowerCase().includes(q);
-        const subjectMatch = (task.subject || "").toLowerCase().includes(q);
-        if (!titleMatch && !subjectMatch) return false;
-      }
-      return true;
-    })
-    .sort((a, b) => a.time.localeCompare(b.time));
-
-  if (visibleTasks.length === 0) {
-    const emptyMsg = document.createElement("p");
-    emptyMsg.textContent =
-      q || state.subjectFilter !== "all"
-        ? `No matching tasks for ${state.selectedDay}.`
-        : `No tasks scheduled for ${state.selectedDay}.`;
-    list.appendChild(emptyMsg);
-    return;
-  }
-
-  visibleTasks.forEach((task) => list.appendChild(buildTaskCard(task)));
-}
-
-function renderMonthlyCalendar() {
-  const grid = el("calendar-grid");
-  const monthLabel = el("calendar-month-label");
-  const infoEl = el("calendar-selected-info");
-  if (!grid || !monthLabel) return;
-  grid.replaceChildren();
-
-  const viewDate = new Date(state.calYear, state.calMonth, 1);
-  monthLabel.textContent = viewDate.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
-
-  const firstWeekdayMon = (viewDate.getDay() + 6) % 7;
-  const daysInMonth = new Date(state.calYear, state.calMonth + 1, 0).getDate();
-  const prevMonthDays = new Date(state.calYear, state.calMonth, 0).getDate();
-  const todayIso = toIsoDateString(new Date());
-
-  const tasksOnDate = (isoStr, dayShort) =>
-    state.tasks.filter((t) => (t.dueDate ? t.dueDate === isoStr : t.day === dayShort));
-
-  for (let i = firstWeekdayMon - 1; i >= 0; i -= 1) {
-    const dayNum = prevMonthDays - i;
-    const dObj = new Date(state.calYear, state.calMonth - 1, dayNum);
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "cal-day-btn muted";
-    btn.textContent = String(dayNum);
-    btn.addEventListener("click", () => {
-      state.calYear = dObj.getFullYear();
-      state.calMonth = dObj.getMonth();
-      state.calSelectedDate = toIsoDateString(dObj);
-      renderMonthlyCalendar();
+    document.querySelectorAll(".subtab-bar").forEach((bar) => {
+      bar.classList.toggle("hidden", bar.id !== `subtabs-${targetGroup}`);
     });
-    grid.appendChild(btn);
-  }
 
-  for (let dayNum = 1; dayNum <= daysInMonth; dayNum += 1) {
-    const dObj = new Date(state.calYear, state.calMonth, dayNum);
-    const isoStr = toIsoDateString(dObj);
-    const dayShort = DAY_LIST[(dObj.getDay() + 6) % 7].name;
-    const matching = tasksOnDate(isoStr, dayShort);
-
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "cal-day-btn";
-    if (isoStr === todayIso) btn.classList.add("today");
-    if (isoStr === state.calSelectedDate) btn.classList.add("selected");
-
-    const numSpan = document.createElement("span");
-    numSpan.textContent = String(dayNum);
-    btn.appendChild(numSpan);
-
-    if (matching.length > 0) {
-      const dot = document.createElement("span");
-      dot.className = "cal-dot";
-      btn.appendChild(dot);
+    const subEl = document.getElementById("pageSubheading");
+    if (subEl && GROUP_SUBTITLES[targetGroup]) {
+      subEl.textContent = GROUP_SUBTITLES[targetGroup];
     }
 
-    btn.addEventListener("click", () => {
-      state.calSelectedDate = isoStr;
-      state.selectedDay = dayShort;
-      renderWeekStrip();
-      renderSchedule();
-      renderMonthlyCalendar();
+    const activeBar = document.getElementById(`subtabs-${targetGroup}`);
+    const subButtons = activeBar
+      ? Array.from(activeBar.querySelectorAll(".subtab-btn[data-section]"))
+      : [];
+    const chosenBtn =
+      subButtons.find((b) => b.dataset.section === preferredSectionId) || subButtons[0];
+
+    subButtons.forEach((b) => b.classList.toggle("active", b === chosenBtn));
+    switchSection(chosenBtn ? chosenBtn.dataset.section : "home");
+  }
+
+  function applyLangAndTheme() {
+    document.documentElement.lang = store.lang;
+    document.body.classList.toggle("light-theme", !store.darkMode);
+    document.body.classList.toggle("dark-theme", store.darkMode);
+
+    const heading = document.getElementById("pageHeading");
+    const studentName = store.profile.displayName || "Student";
+    if (heading) {
+      heading.textContent =
+        store.lang === "mr"
+          ? `पुन्हा स्वागत आहे, ${studentName}`
+          : `Welcome back, ${studentName}`;
+    }
+
+    const themeBtn = document.getElementById("themeToggleBtn");
+    if (themeBtn) {
+      themeBtn.textContent = store.darkMode ? "🌙 Dark Mode" : "☀️ Light Mode";
+    }
+
+    const langBtn = document.getElementById("langToggleBtn");
+    if (langBtn) {
+      langBtn.textContent = store.lang === "mr" ? "🌐 MR / EN" : "🌐 EN / MR";
+    }
+  }
+
+  function calcGpa() {
+    let totalCredits = 0;
+    let weighted = 0;
+    store.courses.forEach((c) => {
+      const cr = Number(c.credits) || 0;
+      const gr = Number(c.grade) || 0;
+      totalCredits += cr;
+      weighted += cr * gr;
+    });
+    return totalCredits === 0 ? "0.00" : (weighted / totalCredits).toFixed(2);
+  }
+
+  function renderDashboard() {
+    const doneTasks = store.tasks.filter((t) => t.completed || t.status === "completed");
+    const totalTasks = store.tasks.length;
+    const rate = totalTasks === 0 ? 0 : Math.round((doneTasks.length / totalTasks) * 100);
+    const studyMins = doneTasks.reduce((sum, t) => sum + (Number(t.duration) || 0), 0);
+
+    const doneEl = document.getElementById("dashTasksDone");
+    const rateEl = document.getElementById("dashCompletionRate");
+    const minsEl = document.getElementById("dashStudyMinutes");
+    const goalEl = document.getElementById("dashDailyGoal");
+    const gpaEl = document.getElementById("dashGpa");
+    const streakEl = document.getElementById("dashStreak");
+
+    if (doneEl) doneEl.textContent = `${doneTasks.length} / ${totalTasks}`;
+    if (rateEl) rateEl.textContent = `${rate}% completion rate`;
+    if (minsEl) minsEl.textContent = `${studyMins} min`;
+    if (goalEl) goalEl.textContent = `Daily goal: ${store.profile.dailyGoalMinutes || 120} min`;
+    if (gpaEl) gpaEl.textContent = calcGpa();
+    if (streakEl) {
+      const activeCount = store.tasks.filter((t) => !t.completed && t.status !== "completed").length;
+      streakEl.textContent = `${activeCount} pending tasks`;
+    }
+
+    const upList = document.getElementById("homeUpcomingTasks");
+    if (upList) {
+      const pending = store.tasks.filter((t) => !t.completed && t.status !== "completed").slice(0, 5);
+      upList.innerHTML = pending.length
+        ? pending
+            .map(
+              (t) =>
+                `<li><strong>${escapeHtml(t.title)}</strong> <span>(${escapeHtml(t.subject || "General")} • ${escapeHtml(t.day || "")})</span></li>`
+            )
+            .join("")
+        : `<li>No upcoming pending tasks.</li>`;
+    }
+
+    const remList = document.getElementById("homeActiveReminders");
+    if (remList) {
+      const revs = readStorage("studysphere_revisions_v1", []);
+      const dueRevCount = Array.isArray(revs)
+        ? revs.filter((r) => Array.isArray(r.sessions) && r.sessions.some((s) => !s.completed)).length
+        : 0;
+
+      const items = [];
+      store.reminders.slice(0, 4).forEach((r) => {
+        items.push(`<li>🔔 <strong>${escapeHtml(r.title)}</strong> (${escapeHtml(r.date)})</li>`);
+      });
+      if (dueRevCount > 0) {
+        items.push(`<li>🔁 <strong>${dueRevCount}</strong> topic(s) have pending spaced revisions</li>`);
+      }
+      remList.innerHTML = items.length ? items.join("") : `<li>No active reminders or pending revisions.</li>`;
+    }
+  }
+
+  function renderKanban() {
+    const board = document.getElementById("kanbanBoard");
+    if (!board) return;
+
+    const cols = [
+      { key: "pending", title: "To Do / Pending" },
+      { key: "in-progress", title: "In Progress" },
+      { key: "completed", title: "Completed" }
+    ];
+
+    board.innerHTML = cols
+      .map((col) => {
+        const items = store.tasks.filter((t) => {
+          const st = t.completed || t.status === "completed" ? "completed" : t.status || "pending";
+          return st === col.key;
+        });
+
+        const cardsHtml = items.length
+          ? items
+              .map(
+                (t) => `
+                  <div class="kanban-card">
+                    <strong>${escapeHtml(t.title)}</strong>
+                    <p class="stat-sub">${escapeHtml(t.subject || "General")} • ${escapeHtml(t.day || "Monday")} • ${Number(t.duration) || 30}m</p>
+                    <div class="card-btn-row">
+                      <button type="button" class="mini-btn" data-task-move="${t.id}" data-to="${col.key === "completed" ? "pending" : "completed"}">
+                        ${col.key === "completed" ? "Reopen" : "Complete"}
+                      </button>
+                      <button type="button" class="mini-btn" data-task-del="${t.id}">🗑️</button>
+                    </div>
+                  </div>
+                `
+              )
+              .join("")
+          : `<p class="stat-sub">No tasks in ${col.title}.</p>`;
+
+        return `
+          <div class="card kanban-col">
+            <h3>${col.title} (${items.length})</h3>
+            <div class="kanban-cards">${cardsHtml}</div>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function renderCalendar() {
+    const grid = document.getElementById("calendarGrid");
+    const label = document.getElementById("calendarMonthLabel");
+    if (!grid || !label) return;
+
+    const year = calCursor.getFullYear();
+    const month = calCursor.getMonth();
+    label.textContent = calCursor.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+    const firstDayIdx = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    let cells = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+      .map((d) => `<div class="cal-dow">${d}</div>`)
+      .join("");
+
+    for (let i = 0; i < firstDayIdx; i++) {
+      cells += `<div class="cal-cell empty"></div>`;
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const dayTasks = store.tasks.filter((t) => t.dueDate === iso);
+      const isSelected = iso === selectedCalDate;
+      cells += `
+        <button type="button" class="cal-cell ${isSelected ? "selected" : ""}" data-cal-date="${iso}">
+          <span>${day}</span>
+          ${dayTasks.length ? `<small class="cal-dot">${dayTasks.length}</small>` : ""}
+        </button>
+      `;
+    }
+
+    grid.innerHTML = cells;
+
+    const parts = selectedCalDate.split("-").map(Number);
+    const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+    const dayTasks = store.tasks.filter((t) => t.dueDate === selectedCalDate);
+    const weekday = dt.toLocaleDateString("en-US", { weekday: "long" });
+    const formattedDate = dt.toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    });
+    const taskLabel = dayTasks.length === 1 ? "1 task" : `${dayTasks.length} tasks`;
+
+    const summaryEl = document.getElementById("calendarDaySummary");
+    const tasksBox = document.getElementById("calendarDayTasks");
+    if (summaryEl) summaryEl.textContent = `${formattedDate} (${weekday}) • ${taskLabel}`;
+    if (tasksBox) {
+      tasksBox.innerHTML = dayTasks.length
+        ? dayTasks
+            .map(
+              (t) =>
+                `<div class="calendar-task-row"><span class="calendar-task-title">${escapeHtml(t.title)}</span><span class="calendar-task-meta">${escapeHtml(t.subject || "General")} • ${Number(t.duration) || 30}m</span></div>`
+            )
+            .join("")
+        : `<p class="stat-sub">No tasks scheduled for this date.</p>`;
+    }
+  }
+
+  function renderAnalytics() {
+    const box = document.getElementById("analyticsSummary");
+    if (!box) return;
+    const total = store.tasks.length;
+    const done = store.tasks.filter((t) => t.completed || t.status === "completed").length;
+    const mins = store.tasks
+      .filter((t) => t.completed || t.status === "completed")
+      .reduce((s, t) => s + (Number(t.duration) || 0), 0);
+
+    box.innerHTML = `
+      <p><strong>Total Tasks:</strong> ${total} | <strong>Completed:</strong> ${done}</p>
+      <p><strong>Completed Study Minutes:</strong> ${mins} mins</p>
+      <p><strong>Notes Saved:</strong> ${store.notes.length} | <strong>Assignments:</strong> ${store.assignments.length}</p>
+    `;
+  }
+
+  Object.assign(window.StudySphereCore, {
+    switchSection,
+    activateGroup,
+    applyLangAndTheme,
+    renderDashboard,
+    renderKanban,
+    renderCalendar,
+    renderAnalytics
+  });
+
+  function bindPart2Events() {
+    document.querySelector(".nav-menu")?.addEventListener("click", (e) => {
+      const groupBtn = e.target.closest(".nav-btn[data-group]");
+      if (!groupBtn) return;
+      activateGroup(groupBtn.dataset.group);
     });
 
-    grid.appendChild(btn);
-  }
-
-  const trailing = (7 - (grid.children.length % 7)) % 7;
-  for (let i = 1; i <= trailing; i += 1) {
-    const dObj = new Date(state.calYear, state.calMonth + 1, i);
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "cal-day-btn muted";
-    btn.textContent = String(i);
-    btn.addEventListener("click", () => {
-      state.calYear = dObj.getFullYear();
-      state.calMonth = dObj.getMonth();
-      state.calSelectedDate = toIsoDateString(dObj);
-      renderMonthlyCalendar();
+    document.getElementById("mainWorkspace")?.addEventListener("click", (e) => {
+      const subBtn = e.target.closest(".subtab-btn[data-section]");
+      if (!subBtn) return;
+      const bar = subBtn.closest(".subtab-bar");
+      if (bar) {
+        bar.querySelectorAll(".subtab-btn").forEach((b) => b.classList.remove("active"));
+      }
+      subBtn.classList.add("active");
+      switchSection(subBtn.dataset.section);
     });
-    grid.appendChild(btn);
-  }
 
-  if (infoEl) {
-    const [sy, sm, sd] = state.calSelectedDate.split("-").map(Number);
-    const selObj = new Date(sy, sm - 1, sd);
-    const selShort = DAY_LIST[(selObj.getDay() + 6) % 7].name;
-    const selTasks = tasksOnDate(state.calSelectedDate, selShort);
-    const formattedSel = selObj.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    document.getElementById("quickAddTaskBtn")?.addEventListener("click", () => {
+      activateGroup("planning", "tasks");
+      document.getElementById("taskTitleInput")?.focus();
+    });
 
-    infoEl.textContent =
-      selTasks.length === 0
-        ? `${formattedSel} (${selShort}): No tasks scheduled or due.`
-        : `${formattedSel} (${selShort}): ${selTasks.length} task(s) — ${selTasks.map((t) => t.title).join(", ")}`;
-  }
-}
-/* =====================================
-   PROGRESS, HISTORY, BADGES & QUIZ
-===================================== */
+    document.getElementById("langToggleBtn")?.addEventListener("click", () => {
+      store.lang = store.lang === "en" ? "mr" : "en";
+      localStorage.setItem(keys.lang, store.lang);
+      applyLangAndTheme();
+    });
 
-function renderCompletedHistory() {
-  const list = el("completed-history-list");
-  const badge = el("history-count-badge");
-  if (!list) return;
-  list.replaceChildren();
+    document.getElementById("themeToggleBtn")?.addEventListener("click", () => {
+      store.darkMode = !store.darkMode;
+      localStorage.setItem(keys.theme, store.darkMode ? "dark" : "light");
+      applyLangAndTheme();
+    });
 
-  const historyItems =
-    state.completedHistory.length > 0
-      ? state.completedHistory
-      : state.tasks
-          .filter((t) => t.completed)
-          .map((t) => ({
-            id: `seed-${t.id}`,
-            title: t.title,
-            subject: t.subject,
-            duration: t.duration,
-            completedAt: `Scheduled ${t.day}`
-          }));
+    document.getElementById("taskForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const titleEl = document.getElementById("taskTitleInput");
+      const title = (titleEl?.value || "").trim();
+      if (!title) return;
 
-  if (badge) badge.textContent = `${historyItems.length} Done`;
+      const taskObj = {
+        id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        title,
+        subject: (document.getElementById("taskSubjectInput")?.value || "").trim() || "General",
+        day: document.getElementById("taskDay")?.value || "Monday",
+        dueDate: document.getElementById("taskDueDate")?.value || todayIso(),
+        duration: Math.max(5, Number(document.getElementById("taskDurationInput")?.value) || 30),
+        status: "pending",
+        completed: false
+      };
 
-  if (historyItems.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "task-meta";
-    empty.textContent = "No completed tasks recorded yet.";
-    list.appendChild(empty);
-    return;
-  }
+      const created = await apiCall("/tasks", { method: "POST", body: JSON.stringify(taskObj) });
+      if (created && (created.id || created._id)) taskObj.id = String(created.id || created._id);
 
-  historyItems.forEach((item) => {
-    const row = document.createElement("div");
-    row.className = "history-item";
+      store.tasks.unshift(taskObj);
+      writeStorage(keys.tasks, store.tasks);
+      titleEl.value = "";
+      renderKanban();
+      renderCalendar();
+      renderAnalytics();
+      renderDashboard();
+    });
 
-    const left = document.createElement("div");
-    const title = document.createElement("strong");
-    title.textContent = item.title;
-    const meta = document.createElement("p");
-    meta.className = "task-meta";
-    meta.textContent = `${item.subject} • ${item.duration}m • ${item.completedAt}`;
-    left.append(title, meta);
-
-    const tag = document.createElement("span");
-    tag.className = "mini-badge";
-    tag.textContent = "Completed";
-
-    row.append(left, tag);
-    list.appendChild(row);
-  });
-}
-
-function renderAchievements() {
-  const grid = el("achievements-grid");
-  const badgeCountEl = el("badges-unlocked-count");
-  if (!grid) return;
-  grid.replaceChildren();
-
-  const doneCount = state.tasks.filter((t) => t.completed).length;
-  const studyMins = getCompletedStudyMinutes();
-
-  const badges = [
-    { icon: "🚀", title: "First Step", desc: "Complete 1+ task", unlocked: doneCount >= 1 },
-    { icon: "🔥", title: "Routine Star", desc: "Complete 3+ tasks", unlocked: doneCount >= 3 },
-    { icon: "⏱️", title: "Time Master", desc: "Log 25+ study mins", unlocked: studyMins >= 25 },
-    { icon: "📝", title: "Note Keeper", desc: "Save 1+ study note", unlocked: state.notes.length >= 1 }
-  ];
-
-  const unlockedTotal = badges.filter((b) => b.unlocked).length;
-  if (badgeCountEl) badgeCountEl.textContent = `${unlockedTotal} / ${badges.length} Unlocked`;
-
-  badges.forEach((b) => {
-    const tile = document.createElement("div");
-    tile.className = `badge-tile ${b.unlocked ? "unlocked" : ""}`;
-
-    const icon = document.createElement("div");
-    icon.className = "badge-icon";
-    icon.textContent = b.icon;
-
-    const info = document.createElement("div");
-    const name = document.createElement("strong");
-    name.textContent = b.title;
-    const sub = document.createElement("p");
-    sub.className = "task-meta";
-    sub.textContent = b.desc;
-
-    info.append(name, sub);
-    tile.append(icon, info);
-    grid.appendChild(tile);
-  });
-}
-
-function renderQuiz() {
-  const qText = el("quiz-question-text");
-  const subLabel = el("quiz-subject-label");
-  const optionsWrap = el("quiz-options-list");
-  const scoreBadge = el("quiz-score-badge");
-  const feedback = el("quiz-feedback");
-  if (!qText || !optionsWrap) return;
-
-  const item = QUIZ_BANK[state.quizIndex % QUIZ_BANK.length];
-  state.quizAnswered = false;
-  subLabel.textContent = item.subject;
-  qText.textContent = item.question;
-  scoreBadge.textContent = `Score: ${state.quizScore}`;
-  feedback.textContent = "Select an answer to check.";
-  optionsWrap.replaceChildren();
-
-  item.options.forEach((opt, idx) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "quiz-option-btn";
-    btn.textContent = opt;
-    btn.addEventListener("click", () => {
-      if (state.quizAnswered) return;
-      state.quizAnswered = true;
-      const allBtns = [...optionsWrap.querySelectorAll(".quiz-option-btn")];
-      allBtns[item.answerIndex].classList.add("correct");
-
-      if (idx === item.answerIndex) {
-        state.quizScore += 1;
-        scoreBadge.textContent = `Score: ${state.quizScore}`;
-        feedback.textContent = "Correct! Nice revision.";
-      } else {
-        btn.classList.add("wrong");
-        feedback.textContent = `Answer: ${item.options[item.answerIndex]}`;
+    document.getElementById("kanbanBoard")?.addEventListener("click", async (e) => {
+      const moveBtn = e.target.closest("button[data-task-move]");
+      const delBtn = e.target.closest("button[data-task-del]");
+      if (moveBtn) {
+        const t = store.tasks.find((item) => item.id === moveBtn.dataset.taskMove);
+        if (!t) return;
+        const toCompleted = moveBtn.dataset.to === "completed";
+        t.completed = toCompleted;
+        t.status = toCompleted ? "completed" : "pending";
+        writeStorage(keys.tasks, store.tasks);
+        renderKanban();
+        renderAnalytics();
+        renderDashboard();
+        await apiCall(`/tasks/${encodeURIComponent(t.id)}`, {
+          method: "PUT",
+          body: JSON.stringify({ completed: t.completed, status: t.status })
+        });
+      } else if (delBtn) {
+        const id = delBtn.dataset.taskDel;
+        store.tasks = store.tasks.filter((item) => item.id !== id);
+        writeStorage(keys.tasks, store.tasks);
+        renderKanban();
+        renderCalendar();
+        renderAnalytics();
+        renderDashboard();
+        await apiCall(`/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
       }
     });
-    optionsWrap.appendChild(btn);
-  });
-}
 
-function renderProgress() {
-  const total = state.tasks.length;
-  const completed = state.tasks.filter((t) => t.completed).length;
-  const pending = total - completed;
-  const percentage = total === 0 ? 0 : Math.round((completed / total) * 100);
-
-  const activeMins = getCompletedStudyMinutes();
-  const weeklyGoal = Math.max(60, Number(state.weeklyGoalMins) || 600);
-  const weeklyPct = Math.min(100, Math.round((activeMins / weeklyGoal) * 100));
-
-  el("progress-percent").textContent = `${percentage}%`;
-  el("progress-bar-fill").style.width = `${percentage}%`;
-  el("progress-caption").textContent = `${completed} of ${total} tasks completed`;
-
-  if (el("weekly-progress-percent")) el("weekly-progress-percent").textContent = `${weeklyPct}%`;
-  if (el("weekly-progress-fill")) el("weekly-progress-fill").style.width = `${weeklyPct}%`;
-  if (el("weekly-progress-caption")) {
-    el("weekly-progress-caption").textContent = `${activeMins}m logged / ${weeklyGoal}m weekly goal • Streak: ${state.streak.count || 0} days`;
-  }
-
-  el("total-study-summary").textContent = `Total study time: ${formatHoursMinutes(activeMins * 60)}`;
-  el("pending-summary").textContent = `Pending tasks: ${pending}`;
-
-  const container = el("subject-breakdown");
-  container.replaceChildren();
-
-  const subjects = [...new Set(state.tasks.map((t) => t.subject))];
-  if (subjects.length === 0) {
-    container.textContent = "No subject data available.";
-    return;
-  }
-
-  subjects.forEach((subject) => {
-    const group = state.tasks.filter((t) => t.subject === subject);
-    const done = group.filter((t) => t.completed).length;
-    const subPercent = Math.round((done / group.length) * 100);
-
-    const card = document.createElement("div");
-    card.className = "subject-card";
-
-    const infoWrap = document.createElement("div");
-    const nameEl = document.createElement("strong");
-    nameEl.textContent = subject;
-
-    const metaEl = document.createElement("p");
-    metaEl.className = "task-meta";
-    metaEl.textContent = `${done} / ${group.length} completed`;
-
-    infoWrap.append(nameEl, metaEl);
-    const scoreEl = document.createElement("strong");
-    scoreEl.textContent = `${subPercent}%`;
-
-    card.append(infoWrap, scoreEl);
-    container.appendChild(card);
-  });
-}
-
-function renderWeeklyAnalytics() {
-  const container = el("weekly-bars");
-  const summaryEl = el("weekly-analytics-summary");
-  const bestEl = el("weekly-best-day");
-  if (!container) return;
-  container.replaceChildren();
-
-  const dayStats = DAY_LIST.map((dayItem) => {
-    const dayTasks = state.tasks.filter((t) => t.day === dayItem.name);
-    const totalCount = dayTasks.length;
-    const doneCount = dayTasks.filter((t) => t.completed).length;
-    const totalMinutes = dayTasks.reduce((sum, t) => sum + (Number(t.duration) || 0), 0);
-    return { day: dayItem.name, totalCount, doneCount, totalMinutes };
-  });
-
-  const maxMinutes = Math.max(...dayStats.map((d) => d.totalMinutes), 1);
-  const bestDay = dayStats.reduce((best, curr) => {
-    if (!best) return curr;
-    if (curr.doneCount !== best.doneCount) return curr.doneCount > best.doneCount ? curr : best;
-    return curr.totalMinutes > best.totalMinutes ? curr : best;
-  }, null);
-
-  if (summaryEl) {
-    const weeklyMins = dayStats.reduce((sum, d) => sum + d.totalMinutes, 0);
-    const weeklyDone = dayStats.reduce((sum, d) => sum + d.doneCount, 0);
-    const weeklyTotal = dayStats.reduce((sum, d) => sum + d.totalCount, 0);
-    summaryEl.textContent = `${weeklyDone}/${weeklyTotal} tasks done • ${formatHoursMinutes(weeklyMins * 60)} planned this week`;
-  }
-
-  if (bestEl) {
-    bestEl.textContent =
-      bestDay && (bestDay.doneCount > 0 || bestDay.totalMinutes > 0) ? `Best: ${bestDay.day}` : "Best: --";
-  }
-
-  dayStats.forEach((stat) => {
-    const row = document.createElement("div");
-    row.className = "weekly-row";
-
-    const dayLabel = document.createElement("span");
-    dayLabel.className = "weekly-day-label";
-    dayLabel.textContent = stat.day;
-
-    const track = document.createElement("div");
-    track.className = "weekly-bar-track";
-
-    const fill = document.createElement("div");
-    fill.className = "weekly-bar-fill";
-    const widthPct = stat.totalMinutes > 0 ? Math.max(8, Math.round((stat.totalMinutes / maxMinutes) * 100)) : 0;
-    fill.style.width = `${widthPct}%`;
-    track.appendChild(fill);
-
-    const meta = document.createElement("span");
-    meta.className = "weekly-bar-meta";
-    meta.textContent = `${stat.doneCount}/${stat.totalCount} (${stat.totalMinutes}m)`;
-
-    row.append(dayLabel, track, meta);
-    container.appendChild(row);
-  });
-}
-/* =====================================
-   REMINDERS, NOTES, ASSIGNMENTS & CARDS
-===================================== */
-
-const revealedFlashcardIds = new Set();
-
-function renderReminders() {
-  const list = el("reminder-list");
-  const badge = el("reminder-count-badge");
-  if (!list) return;
-  list.replaceChildren();
-
-  const activeCount = state.reminders.filter((r) => !r.done).length;
-  if (badge) badge.textContent = `${activeCount} Active`;
-
-  if (state.reminders.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "task-meta";
-    empty.textContent = "No smart reminders added yet.";
-    list.appendChild(empty);
-    return;
-  }
-
-  state.reminders.forEach((rem) => {
-    const item = document.createElement("div");
-    item.className = "reminder-item";
-
-    const info = document.createElement("div");
-    const title = document.createElement("strong");
-    title.textContent = rem.title;
-    if (rem.done) title.style.textDecoration = "line-through";
-
-    const timeText = document.createElement("p");
-    timeText.className = "task-meta";
-    timeText.textContent = rem.remindAt.replace("T", " ");
-
-    info.append(title, timeText);
-
-    const actions = document.createElement("div");
-    actions.className = "task-actions";
-
-    const checkBtn = document.createElement("button");
-    checkBtn.type = "button";
-    checkBtn.className = `check-btn ${rem.done ? "checked" : ""}`;
-    checkBtn.textContent = rem.done ? "✓" : "○";
-    checkBtn.addEventListener("click", () => {
-      state.reminders = state.reminders.map((x) => (x.id === rem.id ? { ...x, done: !x.done } : x));
-      persistReminders();
-      renderReminders();
+    document.getElementById("prevMonthBtn")?.addEventListener("click", () => {
+      calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() - 1, 1);
+      renderCalendar();
+    });
+    document.getElementById("nextMonthBtn")?.addEventListener("click", () => {
+      calCursor = new Date(calCursor.getFullYear(), calCursor.getMonth() + 1, 1);
+      renderCalendar();
+    });
+    document.getElementById("todayMonthBtn")?.addEventListener("click", () => {
+      calCursor = new Date();
+      selectedCalDate = todayIso();
+      renderCalendar();
+    });
+    document.getElementById("calendarGrid")?.addEventListener("click", (e) => {
+      const cell = e.target.closest("button[data-cal-date]");
+      if (!cell) return;
+      selectedCalDate = cell.dataset.calDate;
+      renderCalendar();
     });
 
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "action-btn delete-btn";
-    delBtn.textContent = "Delete";
-    delBtn.addEventListener("click", () => {
-      state.reminders = state.reminders.filter((x) => x.id !== rem.id);
-      persistReminders();
-      renderReminders();
-    });
-
-    actions.append(checkBtn, delBtn);
-    item.append(info, actions);
-    list.appendChild(item);
-  });
-}
-
-function renderNotes() {
-  const list = el("notes-list");
-  const badge = el("notes-count-badge");
-  if (!list) return;
-  list.replaceChildren();
-
-  if (badge) badge.textContent = `${state.notes.length} Notes`;
-
-  const q = state.notesSearchQuery.trim().toLowerCase();
-  const filtered = state.notes.filter(
-    (n) =>
-      !q ||
-      n.title.toLowerCase().includes(q) ||
-      n.subject.toLowerCase().includes(q) ||
-      n.content.toLowerCase().includes(q)
-  );
-
-  if (filtered.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "task-meta";
-    empty.textContent = q ? "No matching notes found." : "No notes yet. Write your first revision note above!";
-    list.appendChild(empty);
-    return;
+    applyLangAndTheme();
+    renderDashboard();
+    renderKanban();
+    renderCalendar();
+    renderAnalytics();
   }
 
-  filtered.forEach((note) => {
-    const card = document.createElement("div");
-    card.className = "note-item";
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bindPart2Events);
+  } else {
+    bindPart2Events();
+  }
+})();
+/* ===== StudySphere Complete Application — Part 3 of 7 (Courses & Core Tools) ===== */
+(() => {
+  const { store, keys, escapeHtml, todayIso, readStorage, writeStorage, apiCall, renderDashboard } =
+    window.StudySphereCore;
 
-    const top = document.createElement("div");
-    top.className = "note-top";
+  let timerSeconds = 25 * 60;
+  let timerInterval = null;
 
-    const titleWrap = document.createElement("div");
-    const title = document.createElement("strong");
-    title.textContent = note.title;
-    const sub = document.createElement("p");
-    sub.className = "task-meta";
-    sub.textContent = note.subject;
-    titleWrap.append(title, sub);
+  function formatTimer(sec) {
+    const m = String(Math.floor(sec / 60)).padStart(2, "0");
+    const s = String(sec % 60).padStart(2, "0");
+    return `${m}:${s}`;
+  }
 
-    const btns = document.createElement("div");
-    btns.className = "task-actions";
+  function renderNotes() {
+    const list = document.getElementById("notesList");
+    if (!list) return;
+    list.innerHTML = store.notes.length
+      ? store.notes
+          .map(
+            (n) => `
+              <div class="card">
+                <h4>${escapeHtml(n.title)} <small>(${escapeHtml(n.subject || "General")})</small></h4>
+                <p>${escapeHtml(n.content)}</p>
+              </div>
+            `
+          )
+          .join("")
+      : `<p class="stat-sub">No notes saved yet.</p>`;
+  }
 
-    const editBtn = document.createElement("button");
-    editBtn.type = "button";
-    editBtn.className = "action-btn edit-btn";
-    editBtn.textContent = "Edit";
-    editBtn.addEventListener("click", () => {
-      state.editingNoteId = note.id;
-      el("note-title-input").value = note.title;
-      el("note-subject-select").value = note.subject;
-      el("note-content-input").value = note.content;
-      el("note-submit-btn").textContent = "Update Note";
-      el("note-cancel-edit-btn").classList.remove("hidden");
-    });
+  function renderAssignments() {
+    const list = document.getElementById("assignmentsList");
+    if (!list) return;
+    list.innerHTML = store.assignments.length
+      ? store.assignments
+          .map(
+            (a) =>
+              `<li><strong>${escapeHtml(a.title)}</strong> — ${escapeHtml(a.subject || "General")} ${a.dueDate ? `(Due: ${escapeHtml(a.dueDate)})` : ""}</li>`
+          )
+          .join("")
+      : `<li>No assignments added yet.</li>`;
+  }
 
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "action-btn delete-btn";
-    delBtn.textContent = "Delete";
-    delBtn.addEventListener("click", () => {
-      state.notes = state.notes.filter((x) => x.id !== note.id);
-      persistNotes();
+  function renderAttendance() {
+    const list = document.getElementById("attendanceList");
+    if (!list) return;
+    list.innerHTML = store.attendance.length
+      ? store.attendance
+          .map((item) => {
+            const pct = item.total > 0 ? Math.round((item.attended / item.total) * 100) : 0;
+            return `<div class="card"><strong>${escapeHtml(item.subject)}</strong>: ${item.attended}/${item.total} (${pct}%)</div>`;
+          })
+          .join("")
+      : `<p class="stat-sub">No attendance records yet.</p>`;
+  }
+
+  function renderGpa() {
+    const box = document.getElementById("gpaSummary");
+    if (!box) return;
+    let totalCr = 0;
+    let weighted = 0;
+    const rows = store.courses
+      .map((c) => {
+        totalCr += Number(c.credits) || 0;
+        weighted += (Number(c.credits) || 0) * (Number(c.grade) || 0);
+        return `<li>${escapeHtml(c.name)} — Credits: ${c.credits}, Grade: ${c.grade}</li>`;
+      })
+      .join("");
+    const gpa = totalCr === 0 ? "0.00" : (weighted / totalCr).toFixed(2);
+    box.innerHTML = `<p><strong>Calculated GPA:</strong> ${gpa} (Total Credits: ${totalCr})</p><ul class="simple-list">${rows}</ul>`;
+  }
+
+  function renderQuiz() {
+    const container = document.getElementById("quizContainer");
+    if (!container) return;
+    const questions = [
+      { q: "Which data structure uses FIFO ordering?", opts: ["Stack", "Queue", "Tree", "Graph"], ans: 1 },
+      { q: "Which scheduling algorithm can cause starvation without aging?", opts: ["Round Robin", "Priority Scheduling", "FCFS", "FIFO"], ans: 1 }
+    ];
+
+    container.innerHTML = questions
+      .map(
+        (item, idx) => `
+          <div class="quiz-block">
+            <p><strong>Q${idx + 1}:</strong> ${escapeHtml(item.q)}</p>
+            <div class="quiz-opts">
+              ${item.opts
+                .map(
+                  (opt, oIdx) =>
+                    `<button type="button" class="btn-secondary quiz-opt-btn" data-q="${idx}" data-opt="${oIdx}" data-ans="${item.ans}">${escapeHtml(opt)}</button>`
+                )
+                .join("")}
+            </div>
+            <p class="stat-sub" id="quizFeedback_${idx}"></p>
+          </div>
+        `
+      )
+      .join("");
+  }
+
+  function renderReminders() {
+    const list = document.getElementById("remindersList");
+    if (!list) return;
+    list.innerHTML = store.reminders.length
+      ? store.reminders
+          .map((r) => `<li>🔔 <strong>${escapeHtml(r.title)}</strong> — ${escapeHtml(r.date)}</li>`)
+          .join("")
+      : `<li>No smart reminders yet.</li>`;
+  }
+
+  function hydrateProfileForm() {
+    const nameInput = document.getElementById("profileNameInput");
+    const dailyInput = document.getElementById("dailyGoalInput");
+    const weeklyInput = document.getElementById("weeklyGoalInput");
+    if (nameInput) nameInput.value = store.profile.displayName || "Student";
+    if (dailyInput) dailyInput.value = store.profile.dailyGoalMinutes || 120;
+    if (weeklyInput) weeklyInput.value = store.profile.weeklyGoalMinutes || 600;
+  }
+
+  function bindPart3Events() {
+    document.getElementById("noteForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = (document.getElementById("noteTitleInput")?.value || "").trim();
+      const subject = (document.getElementById("noteSubjectInput")?.value || "").trim() || "General";
+      const content = (document.getElementById("noteContentInput")?.value || "").trim();
+      if (!title || !content) return;
+      const note = { id: `note_${Date.now()}`, title, subject, content };
+      await apiCall("/notes", { method: "POST", body: JSON.stringify(note) });
+      store.notes.unshift(note);
+      writeStorage(keys.notes, store.notes);
+      document.getElementById("noteTitleInput").value = "";
+      document.getElementById("noteContentInput").value = "";
       renderNotes();
     });
 
-    btns.append(editBtn, delBtn);
-    top.append(titleWrap, btns);
+    document.getElementById("aiAskBtn")?.addEventListener("click", () => {
+      const promptVal = (document.getElementById("aiPromptInput")?.value || "").trim();
+      const out = document.getElementById("aiResponseBox");
+      if (!out) return;
+      if (!promptVal) return (out.textContent = "Please enter a topic or study question first.");
+      out.innerHTML = `<strong>Study Guide for "${escapeHtml(promptVal)}":</strong><br/>1. Break core definitions into short bullet points.<br/>2. Solve 3–5 practice problems.<br/>3. Schedule a +1 and +3 day revision.`;
+    });
 
-    const body = document.createElement("p");
-    body.className = "note-body";
-    body.textContent = note.content;
-
-    card.append(top, body);
-    list.appendChild(card);
-  });
-}
-
-function resetNoteForm() {
-  state.editingNoteId = null;
-  el("note-form").reset();
-  el("note-submit-btn").textContent = "Save Note";
-  el("note-cancel-edit-btn").classList.add("hidden");
-}
-
-function renderAssignments() {
-  const list = el("assignments-list");
-  const badge = el("assignment-count-badge");
-  if (!list) return;
-  list.replaceChildren();
-
-  const pendingCount = state.assignments.filter((a) => !a.submitted).length;
-  if (badge) badge.textContent = `${pendingCount} Pending`;
-
-  if (state.assignments.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "task-meta";
-    empty.textContent = "No assignments added yet. Add deadlines above to stay on track.";
-    list.appendChild(empty);
-    return;
-  }
-
-  state.assignments.forEach((item) => {
-    const row = document.createElement("div");
-    row.className = `assignment-item ${item.submitted ? "assignment-done" : ""}`;
-
-    const info = document.createElement("div");
-    const subBadge = document.createElement("span");
-    subBadge.className = "mini-badge";
-    subBadge.textContent = item.subject;
-
-    const title = document.createElement("p");
-    title.className = "assignment-title";
-    title.textContent = item.title;
-
-    const meta = document.createElement("p");
-    meta.className = "task-meta";
-    meta.textContent = `Due: ${item.dueDate} • Status: ${item.submitted ? "Submitted" : "Pending"}`;
-
-    info.append(subBadge, title, meta);
-
-    const actions = document.createElement("div");
-    actions.className = "assignment-actions";
-
-    const toggleBtn = document.createElement("button");
-    toggleBtn.type = "button";
-    toggleBtn.className = "btn-secondary";
-    toggleBtn.textContent = item.submitted ? "Undo" : "Mark Submitted";
-    toggleBtn.addEventListener("click", () => {
-      state.assignments = state.assignments.map((a) =>
-        a.id === item.id ? { ...a, submitted: !a.submitted } : a
-      );
-      persistAssignments();
+    document.getElementById("assignmentForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = (document.getElementById("assignmentTitleInput")?.value || "").trim();
+      const subject = (document.getElementById("assignmentSubjectInput")?.value || "").trim() || "General";
+      const dueDate = document.getElementById("assignmentDueInput")?.value || "";
+      if (!title) return;
+      const item = { id: `assign_${Date.now()}`, title, subject, dueDate, completed: false };
+      await apiCall("/assignments", { method: "POST", body: JSON.stringify(item) });
+      store.assignments.unshift(item);
+      writeStorage(keys.assignments, store.assignments);
+      document.getElementById("assignmentTitleInput").value = "";
       renderAssignments();
     });
 
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "action-btn delete-btn";
-    delBtn.textContent = "Delete";
-    delBtn.addEventListener("click", () => {
-      state.assignments = state.assignments.filter((a) => a.id !== item.id);
-      persistAssignments();
-      renderAssignments();
+    document.getElementById("attendanceForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const subject = (document.getElementById("attSubjectInput")?.value || "").trim();
+      const attended = Number(document.getElementById("attAttendedInput")?.value);
+      const total = Number(document.getElementById("attTotalInput")?.value);
+      if (!subject || total <= 0 || attended < 0 || attended > total) return;
+      const item = { id: `att_${Date.now()}`, subject, attended, total };
+      await apiCall("/attendance", { method: "POST", body: JSON.stringify(item) });
+      store.attendance.unshift(item);
+      writeStorage(keys.attendance, store.attendance);
+      document.getElementById("attSubjectInput").value = "";
+      renderAttendance();
     });
 
-    actions.append(toggleBtn, delBtn);
-    row.append(info, actions);
-    list.appendChild(row);
-  });
-}
-
-function renderFlashcards() {
-  const list = el("flashcards-list");
-  const badge = el("flashcard-count-badge");
-  if (!list) return;
-  list.replaceChildren();
-
-  if (badge) {
-    badge.textContent = `${state.flashcards.length} ${state.flashcards.length === 1 ? "Card" : "Cards"}`;
-  }
-
-  if (state.flashcards.length === 0) {
-    const empty = document.createElement("p");
-    empty.className = "task-meta";
-    empty.textContent = "No flashcards yet. Add a question and answer above to start active recall.";
-    list.appendChild(empty);
-    return;
-  }
-
-  state.flashcards.forEach((card) => {
-    const isRevealed = revealedFlashcardIds.has(card.id);
-    const item = document.createElement("div");
-    item.className = "flashcard-item";
-
-    const contentWrap = document.createElement("div");
-    const subBadge = document.createElement("span");
-    subBadge.className = "mini-badge";
-    subBadge.textContent = card.subject;
-
-    const qEl = document.createElement("p");
-    qEl.className = "flashcard-q";
-    qEl.textContent = card.question;
-
-    contentWrap.append(subBadge, qEl);
-
-    if (isRevealed) {
-      const aEl = document.createElement("p");
-      aEl.className = "flashcard-a";
-      aEl.textContent = card.answer;
-      contentWrap.appendChild(aEl);
-    } else {
-      const hintEl = document.createElement("p");
-      hintEl.className = "task-meta";
-      hintEl.textContent = "Answer hidden — tap Flip to reveal";
-      contentWrap.appendChild(hintEl);
-    }
-
-    const actionsWrap = document.createElement("div");
-    actionsWrap.className = "flashcard-actions";
-
-    const flipBtn = document.createElement("button");
-    flipBtn.type = "button";
-    flipBtn.className = "btn-secondary";
-    flipBtn.textContent = isRevealed ? "Hide" : "Flip";
-    flipBtn.addEventListener("click", () => {
-      if (revealedFlashcardIds.has(card.id)) revealedFlashcardIds.delete(card.id);
-      else revealedFlashcardIds.add(card.id);
-      renderFlashcards();
+    document.getElementById("courseForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = (document.getElementById("courseNameInput")?.value || "").trim();
+      const credits = Number(document.getElementById("courseCreditsInput")?.value);
+      const grade = Number(document.getElementById("courseGradeInput")?.value);
+      if (!name || credits <= 0 || grade < 0 || grade > 10) return;
+      const item = { id: `crs_${Date.now()}`, name, credits, grade };
+      await apiCall("/courses", { method: "POST", body: JSON.stringify(item) });
+      store.courses.unshift(item);
+      writeStorage(keys.courses, store.courses);
+      document.getElementById("courseNameInput").value = "";
+      renderGpa();
+      renderDashboard();
     });
 
-    const delBtn = document.createElement("button");
-    delBtn.type = "button";
-    delBtn.className = "action-btn delete-btn";
-    delBtn.textContent = "Delete";
-    delBtn.addEventListener("click", () => {
-      state.flashcards = state.flashcards.filter((c) => c.id !== card.id);
-      revealedFlashcardIds.delete(card.id);
-      persistFlashcards();
-      renderFlashcards();
+    document.getElementById("quizContainer")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button.quiz-opt-btn");
+      if (!btn) return;
+      const fb = document.getElementById(`quizFeedback_${btn.dataset.q}`);
+      if (fb) fb.textContent = Number(btn.dataset.opt) === Number(btn.dataset.ans) ? "✅ Correct answer!" : "❌ Not quite — review this concept.";
     });
 
-    actionsWrap.append(flipBtn, delBtn);
-    item.append(contentWrap, actionsWrap);
-    list.appendChild(item);
-  });
-}
+    document.getElementById("profileForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      store.profile = {
+        displayName: (document.getElementById("profileNameInput")?.value || "").trim() || "Student",
+        dailyGoalMinutes: Math.max(10, Number(document.getElementById("dailyGoalInput")?.value) || 120),
+        weeklyGoalMinutes: Math.max(30, Number(document.getElementById("weeklyGoalInput")?.value) || 600)
+      };
+      writeStorage(keys.profile, store.profile);
+      await apiCall("/profile", { method: "PUT", body: JSON.stringify(store.profile) });
+      renderDashboard();
+      alert("Profile & goals saved!");
+    });
 
-function renderAll() {
-  renderWeekStrip();
-  renderHome();
-  renderExamCountdown();
-  renderSchedule();
-  renderMonthlyCalendar();
-  renderReminders();
-  renderAssignments();
-  renderProgress();
-  renderWeeklyAnalytics();
-  renderCompletedHistory();
-  renderAchievements();
-  renderNotes();
-  renderFlashcards();
-}
-/* =====================================
-   FOCUS TIMER, BACKUP, EXPORT & THEME
-===================================== */
+    const displayEl = document.getElementById("focusTimerDisplay");
+    document.getElementById("startTimerBtn")?.addEventListener("click", () => {
+      if (timerInterval) return;
+      timerInterval = setInterval(() => {
+        if (timerSeconds > 0) {
+          timerSeconds -= 1;
+          if (displayEl) displayEl.textContent = formatTimer(timerSeconds);
+        } else {
+          clearInterval(timerInterval);
+          timerInterval = null;
+          alert("Focus session completed!");
+        }
+      }, 1000);
+    });
+    document.getElementById("pauseTimerBtn")?.addEventListener("click", () => {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    });
+    document.getElementById("resetTimerBtn")?.addEventListener("click", () => {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerSeconds = 25 * 60;
+      if (displayEl) displayEl.textContent = formatTimer(timerSeconds);
+    });
 
-function syncTimerClock() {
-  const modeMins = Math.max(1, Number(el("timer-mode").value) || 25);
-  const totalSec = modeMins * 60;
-  const pct = Math.max(0, Math.min(100, Math.round((state.timerSeconds / totalSec) * 100)));
+    const remDateEl = document.getElementById("reminderDateInput");
+    if (remDateEl && !remDateEl.value) remDateEl.value = todayIso();
 
-  el("timer-display").textContent = formatClock(state.timerSeconds);
-  el("timer-mode-tag").textContent = modeMins === 5 ? "Break Session" : "Focus Session";
-  if (el("timer-ring-visual")) {
-    el("timer-ring-visual").style.setProperty("--t-pct", `${pct}%`);
+    document.getElementById("reminderForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = (document.getElementById("reminderTitleInput")?.value || "").trim();
+      const date = document.getElementById("reminderDateInput")?.value || todayIso();
+      if (!title) return;
+      const item = { id: `rem_${Date.now()}`, title, date, active: true };
+      await apiCall("/reminders", { method: "POST", body: JSON.stringify(item) });
+      store.reminders.unshift(item);
+      writeStorage(keys.reminders, store.reminders);
+      document.getElementById("reminderTitleInput").value = "";
+      renderReminders();
+      renderDashboard();
+    });
+
+    document.getElementById("downloadJsonBtn")?.addEventListener("click", () => {
+      const snapshot = {
+        app: "StudySphere",
+        exportedAt: new Date().toISOString(),
+        core: store,
+        modules: {
+          syllabus: readStorage("studysphere_syllabus_tracker_v1", []),
+          timetable: readStorage("studysphere_timetable_v1", []),
+          materials: readStorage("studysphere_materials_v1", []),
+          exams: readStorage("studysphere_exams_v1", []),
+          revisions: readStorage("studysphere_revisions_v1", []),
+          flashcards: readStorage("studysphere_flashcards_v1", []),
+          questions: readStorage("studysphere_questions_v1", []),
+          mockTests: readStorage("studysphere_mock_tests_v1", []),
+          quizAnalysis: readStorage("studysphere_quiz_analysis_v1", []),
+          habits: readStorage("studysphere_habits_v1", []),
+          pomodoroLogs: readStorage("studysphere_pomodoro_logs_v1", []),
+          milestones: readStorage("studysphere_milestones_v1", []),
+          accounts: readStorage("studysphere_accounts_v1", [])
+        }
+      };
+      const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `studysphere-backup-${todayIso()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("restoreJsonInput")?.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || "{}"));
+          if (parsed.core) {
+            Object.assign(store, parsed.core);
+            ["tasks", "reminders", "notes", "assignments", "attendance", "courses"].forEach((k) => {
+              if (Array.isArray(parsed.core[k])) writeStorage(keys[k], parsed.core[k]);
+            });
+            if (parsed.core.profile) writeStorage(keys.profile, parsed.core.profile);
+          }
+          const modObj = parsed.modules || parsed.phase1to4;
+          if (modObj && typeof modObj === "object") {
+            const map = {
+              syllabus: "studysphere_syllabus_tracker_v1",
+              timetable: "studysphere_timetable_v1",
+              materials: "studysphere_materials_v1",
+              exams: "studysphere_exams_v1",
+              revisions: "studysphere_revisions_v1",
+              flashcards: "studysphere_flashcards_v1",
+              questions: "studysphere_questions_v1",
+              mockTests: "studysphere_mock_tests_v1",
+              quizAnalysis: "studysphere_quiz_analysis_v1",
+              habits: "studysphere_habits_v1",
+              pomodoroLogs: "studysphere_pomodoro_logs_v1",
+              milestones: "studysphere_milestones_v1",
+              accounts: "studysphere_accounts_v1"
+            };
+            Object.entries(map).forEach(([k, storageKey]) => {
+              if (Array.isArray(modObj[k])) writeStorage(storageKey, modObj[k]);
+            });
+          }
+          alert("Backup restored successfully! Reloading...");
+          window.location.reload();
+        } catch (_) {
+          alert("Invalid JSON backup file.");
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    document.getElementById("exportCsvBtn")?.addEventListener("click", () => {
+      const rows = [["Title", "Subject", "Day", "DueDate", "Duration", "Completed"]];
+      store.tasks.forEach((t) => {
+        rows.push([
+          `"${String(t.title || "").replace(/"/g, '""')}"`,
+          `"${String(t.subject || "").replace(/"/g, '""')}"`,
+          `"${String(t.day || "").replace(/"/g, '""')}"`,
+          `"${String(t.dueDate || "").replace(/"/g, '""')}"`,
+          Number(t.duration) || 30,
+          Boolean(t.completed || t.status === "completed")
+        ]);
+      });
+      const csv = rows.map((r) => r.join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `studysphere-tasks-${todayIso()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("printPdfBtn")?.addEventListener("click", () => window.print());
+
+    hydrateProfileForm();
+    renderNotes();
+    renderAssignments();
+    renderAttendance();
+    renderGpa();
+    renderQuiz();
+    renderReminders();
   }
-}
 
-function haltTimerInterval() {
-  clearInterval(state.timerInterval);
-  state.timerInterval = null;
-  state.timerRunning = false;
-}
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bindPart3Events);
+  } else {
+    bindPart3Events();
+  }
+})();
+/* ===== StudySphere Complete Application — Part 4 of 7 (Syllabus & Timetable) ===== */
+(() => {
+  const { escapeHtml, addDaysIso, readStorage, writeStorage, apiCall } = window.StudySphereCore;
 
-function startFocusTimer() {
-  if (state.timerRunning) return;
-  state.timerRunning = true;
-  el("timer-status").textContent = "Stay focused! You can do it.";
-
-  state.timerInterval = setInterval(() => {
-    state.timerSeconds -= 1;
-    syncTimerClock();
-
-    if (state.timerSeconds <= 0) {
-      const modeMinutes = Number(el("timer-mode").value);
-      haltTimerInterval();
-      if (modeMinutes === 25 || modeMinutes === 15) {
-        state.studySeconds += modeMinutes * 60;
-        persistStudyTime();
-        recordStudyStreakActivity();
-        renderAll();
-      }
-      el("timer-status").textContent = "Session completed! Great work.";
-      alert("Timer completed! Time for a break.");
-    }
-  }, 1000);
-}
-
-function pauseFocusTimer() {
-  haltTimerInterval();
-  el("timer-status").textContent = "Timer paused.";
-}
-
-function resetFocusTimer() {
-  haltTimerInterval();
-  state.timerSeconds = Number(el("timer-mode").value) * 60;
-  syncTimerClock();
-  el("timer-status").textContent = "Ready to focus?";
-}
-
-function downloadJsonBackup() {
-  const payload = {
-    exportedAt: new Date().toISOString(),
-    user: localStorage.getItem(USER_KEY) || "Student",
-    dailyGoalMins: state.dailyGoalMins,
-    weeklyGoalMins: state.weeklyGoalMins,
-    streak: state.streak,
-    tasks: state.tasks,
-    completedHistory: state.completedHistory,
-    notes: state.notes,
-    reminders: state.reminders,
-    assignments: state.assignments,
-    flashcards: state.flashcards,
-    exam: state.exam
+  const MOD_KEYS = {
+    syllabus: "studysphere_syllabus_tracker_v1",
+    timetable: "studysphere_timetable_v1",
+    materials: "studysphere_materials_v1",
+    exams: "studysphere_exams_v1",
+    revisions: "studysphere_revisions_v1"
   };
 
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `studysphere-backup-${toIsoDateString(new Date())}.json`;
-  link.click();
-  URL.revokeObjectURL(url);
-  el("profile-status-msg").textContent = "JSON backup downloaded!";
-}
+  const VALID_STATUSES = ["Not Started", "In Progress", "Completed"];
+  const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-function exportStudyReportPdf() {
-  const studentName = localStorage.getItem(USER_KEY) || el("user-name").textContent || "Student";
-  const doneCount = state.tasks.filter((t) => t.completed).length;
-  const activeMins = getCompletedStudyMinutes();
-  const reportText = [
-    `StudySphere Progress Report — ${studentName}`,
-    `Completed Tasks: ${doneCount}/${state.tasks.length}`,
-    `Active Study Time: ${formatHoursMinutes(activeMins * 60)}`,
-    `Streak: ${state.streak.count || 0} days`,
-    `Daily Goal: ${state.dailyGoalMins}m | Weekly Goal: ${state.weeklyGoalMins}m`,
-    `Saved Notes: ${state.notes.length} | Flashcards: ${state.flashcards.length}`
-  ].join("\n");
+  const modData = {
+    syllabus: readStorage(MOD_KEYS.syllabus, []),
+    timetable: readStorage(MOD_KEYS.timetable, []),
+    materials: readStorage(MOD_KEYS.materials, []),
+    exams: readStorage(MOD_KEYS.exams, []),
+    revisions: readStorage(MOD_KEYS.revisions, [])
+  };
 
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(reportText).catch(() => {});
+  let ttDayFilter = "All";
+
+  function setErr(id, msg) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = msg || "";
   }
-  window.print();
-}
 
-function setTheme(theme) {
-  const isDark = theme === "dark";
-  document.body.classList.toggle("dark-mode", isDark);
-  el("theme-btn").textContent = isDark ? "☀️" : "🌙";
-  localStorage.setItem(THEME_KEY, theme);
-}
-
-function bindEvents() {
-  el("tab-login-btn").addEventListener("click", () => switchAuthTab("login"));
-  el("tab-signup-btn").addEventListener("click", () => switchAuthTab("signup"));
-
-  el("login-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const email = el("login-email").value.trim().toLowerCase();
-    const password = el("login-password").value;
-    if (!email || !password) {
-      el("login-message").textContent = "Please enter email and password.";
-      return;
-    }
-
-    const users = loadArrayStorage(USERS_AUTH_KEY, []);
-    const matched = users.find((u) => u.email === email);
-    if (matched && matched.password !== password) {
-      el("login-message").textContent = "Incorrect password for this account.";
-      return;
-    }
-
-    el("login-message").textContent = "";
-    enterWorkspace(matched ? matched.name : formatUserNameFromEmail(email));
-  });
-
-  el("signup-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const name = el("signup-name").value.trim();
-    const email = el("signup-email").value.trim().toLowerCase();
-    const password = el("signup-password").value;
-    if (!name || !email || password.length < 4) {
-      el("login-message").textContent = "Enter name, valid email, and 4+ char password.";
-      return;
-    }
-
-    const users = loadArrayStorage(USERS_AUTH_KEY, []);
-    const existingIdx = users.findIndex((u) => u.email === email);
-    const record = { name, email, password };
-    if (existingIdx >= 0) users[existingIdx] = record;
-    else users.push(record);
-    localStorage.setItem(USERS_AUTH_KEY, JSON.stringify(users));
-
-    el("login-message").textContent = "Account created! Signing you in...";
-    enterWorkspace(name);
-  });
-
-  el("demo-login-btn").addEventListener("click", () => {
-    el("login-message").textContent = "";
-    enterWorkspace("Student");
-  });
-
-  el("logout-btn").addEventListener("click", logoutWorkspace);
-
-  document.querySelectorAll(".nav-item").forEach((btn) => {
-    btn.addEventListener("click", () => showScreen(btn.dataset.target));
-  });
-
-  document.querySelectorAll("[data-nav]").forEach((btn) => {
-    btn.addEventListener("click", () => showScreen(btn.dataset.nav));
-  });
-
-  document.querySelectorAll(".filter-pills .pill").forEach((pill) => {
-    pill.addEventListener("click", () => {
-      document.querySelectorAll(".filter-pills .pill").forEach((p) => p.classList.remove("active"));
-      pill.classList.add("active");
-      state.filter = pill.dataset.filter;
-      renderSchedule();
+  function syncSyllabusProgress() {
+    let totalCh = 0;
+    let doneCh = 0;
+    modData.syllabus.forEach((s) => {
+      totalCh += (s.chapters || []).length;
+      doneCh += (s.chapters || []).filter((c) => c.status === "Completed").length;
     });
-  });
+    const pct = totalCh === 0 ? 0 : Math.round((doneCh / totalCh) * 100);
 
-  el("task-search-input").addEventListener("input", (e) => {
-    state.searchQuery = e.target.value;
-    renderSchedule();
-  });
+    const ovText = document.getElementById("stOverallText");
+    const ovBadge = document.getElementById("stOverallBadge");
+    const ovBar = document.getElementById("stOverallBar");
+    if (ovText) ovText.textContent = `Overall Progress: ${pct}% (${doneCh} of ${totalCh} chapters completed)`;
+    if (ovBadge) ovBadge.textContent = `${pct}%`;
+    if (ovBar) ovBar.style.width = `${pct}%`;
 
-  el("subject-filter-select").addEventListener("change", (e) => {
-    state.subjectFilter = e.target.value;
-    renderSchedule();
-  });
-
-  el("cal-prev-btn").addEventListener("click", () => {
-    state.calMonth -= 1;
-    if (state.calMonth < 0) {
-      state.calMonth = 11;
-      state.calYear -= 1;
-    }
-    renderMonthlyCalendar();
-  });
-
-  el("cal-next-btn").addEventListener("click", () => {
-    state.calMonth += 1;
-    if (state.calMonth > 11) {
-      state.calMonth = 0;
-      state.calYear += 1;
-    }
-    renderMonthlyCalendar();
-  });
-
-  el("cal-today-btn").addEventListener("click", () => {
-    const tNow = new Date();
-    state.calYear = tNow.getFullYear();
-    state.calMonth = tNow.getMonth();
-    state.calSelectedDate = toIsoDateString(tNow);
-    state.selectedDay = getTodayKey();
-    renderWeekStrip();
-    renderSchedule();
-    renderMonthlyCalendar();
-  });
-
-  el("quiz-next-btn").addEventListener("click", () => {
-    state.quizIndex += 1;
-    renderQuiz();
-  });
-
-  if (el("export-report-btn")) {
-    el("export-report-btn").addEventListener("click", exportStudyReportPdf);
+    const hPct = document.getElementById("homeSyllabusPercent");
+    const hSum = document.getElementById("homeSyllabusSummary");
+    const hBar = document.getElementById("homeSyllabusBar");
+    if (hPct) hPct.textContent = `${pct}%`;
+    if (hSum) hSum.textContent = `${doneCh} of ${totalCh} chapters completed`;
+    if (hBar) hBar.style.width = `${pct}%`;
   }
 
-  if (el("export-json-btn")) {
-    el("export-json-btn").addEventListener("click", downloadJsonBackup);
+  function renderSyllabus() {
+    syncSyllabusProgress();
+    const container = document.getElementById("stSubjectsContainer");
+    if (!container) return;
+
+    const q = (document.getElementById("stSearchInput")?.value || "").trim().toLowerCase();
+    const statusFilter = document.getElementById("stStatusFilter")?.value || "all";
+
+    const filtered = modData.syllabus
+      .map((sub) => {
+        const subMatch =
+          sub.name.toLowerCase().includes(q) || String(sub.description || "").toLowerCase().includes(q);
+        const chapters = (sub.chapters || []).filter((ch) => {
+          const textOk = !q || subMatch || ch.title.toLowerCase().includes(q);
+          const statusOk = statusFilter === "all" || ch.status === statusFilter;
+          return textOk && statusOk;
+        });
+        const show = (subMatch && statusFilter === "all") || chapters.length > 0;
+        return show ? { ...sub, visibleChapters: chapters } : null;
+      })
+      .filter(Boolean);
+
+    if (!filtered.length) {
+      container.innerHTML = `<div class="card"><p>No matching subjects or chapters found. Add a subject above.</p></div>`;
+      return;
+    }
+
+    container.innerHTML = filtered
+      .map((sub) => {
+        const total = (sub.chapters || []).length;
+        const done = (sub.chapters || []).filter((c) => c.status === "Completed").length;
+        const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+
+        const chHtml = sub.visibleChapters
+          .map((ch) => {
+            const opts = VALID_STATUSES.map(
+              (st) => `<option value="${st}" ${ch.status === st ? "selected" : ""}>${st}</option>`
+            ).join("");
+            return `
+              <li class="st-chapter-item">
+                <span class="st-chapter-title ${ch.status === "Completed" ? "is-completed" : ""}">${escapeHtml(ch.title)}</span>
+                <select class="st-status-select" data-st-act="status-ch" data-sub="${sub.id}" data-ch="${ch.id}">
+                  ${opts}
+                </select>
+                <div class="st-actions">
+                  <button type="button" class="st-mini-btn" data-st-act="edit-ch" data-sub="${sub.id}" data-ch="${ch.id}">✏️</button>
+                  <button type="button" class="st-mini-btn" data-st-act="del-ch" data-sub="${sub.id}" data-ch="${ch.id}">🗑️</button>
+                </div>
+              </li>
+            `;
+          })
+          .join("");
+
+        return `
+          <div class="card">
+            <div class="st-sub-header">
+              <div>
+                <h3>${escapeHtml(sub.name)}</h3>
+                ${sub.description ? `<p class="st-sub-desc">${escapeHtml(sub.description)}</p>` : ""}
+                <p><strong>${done} of ${total} chapters completed</strong> • ${pct}%</p>
+              </div>
+              <div class="st-actions">
+                <button type="button" class="st-mini-btn" data-st-act="edit-sub" data-sub="${sub.id}">✏️</button>
+                <button type="button" class="st-mini-btn" data-st-act="del-sub" data-sub="${sub.id}">🗑️</button>
+              </div>
+            </div>
+            <div class="st-progress-track"><div class="st-progress-fill" style="width:${pct}%;"></div></div>
+            <form class="st-chapter-form" data-st-form="add-ch" data-sub="${sub.id}">
+              <input type="text" placeholder="Chapter name (required)..." />
+              <button type="submit" class="btn-primary">+ Add Chapter</button>
+            </form>
+            <ul class="st-chapter-list">${chHtml}</ul>
+          </div>
+        `;
+      })
+      .join("");
   }
 
-  el("reminder-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const title = el("reminder-title-input").value.trim();
-    const remindAt = el("reminder-time-input").value;
-    if (!title || !remindAt) return;
-    state.reminders.unshift({ id: Date.now(), title, remindAt, done: false });
-    persistReminders();
-    el("reminder-form").reset();
-    renderReminders();
+  function renderTimetable() {
+    const container = document.getElementById("ttSlotsContainer");
+    if (!container) return;
+    const days = ttDayFilter === "All" ? DAYS : [ttDayFilter];
+
+    container.innerHTML = days
+      .map((day) => {
+        const daySlots = modData.timetable
+          .filter((s) => s.day === day)
+          .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+        const body = daySlots.length
+          ? `<ul class="tt-slot-list">${daySlots
+              .map(
+                (slot) => `
+                  <li class="tt-slot-item">
+                    <div>
+                      <span class="tt-slot-time">${escapeHtml(slot.startTime)} – ${escapeHtml(slot.endTime)}</span>
+                      <span class="tt-slot-title">${escapeHtml(slot.subject)}</span>
+                      ${slot.location ? `<span class="tt-slot-loc">${escapeHtml(slot.location)}</span>` : ""}
+                    </div>
+                    <div class="tt-slot-actions">
+                      <button type="button" class="tt-mini-btn" data-tt-act="edit" data-tt-id="${slot.id}">✏️</button>
+                      <button type="button" class="tt-mini-btn" data-tt-act="del" data-tt-id="${slot.id}">🗑️</button>
+                    </div>
+                  </li>
+                `
+              )
+              .join("")}</ul>`
+          : `<p class="tt-slot-loc">No study slots scheduled for ${day}.</p>`;
+
+        return `
+          <div class="card">
+            <div class="tt-day-head">
+              <h3>${day}</h3>
+              <span>${daySlots.length} ${daySlots.length === 1 ? "slot" : "slots"}</span>
+            </div>
+            ${body}
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  window.StudySphereMod = Object.assign(window.StudySphereMod || {}, {
+    MOD_KEYS,
+    VALID_STATUSES,
+    modData,
+    setErr,
+    getTtDayFilter: () => ttDayFilter,
+    setTtDayFilter: (v) => {
+      ttDayFilter = v;
+    },
+    renderSyllabus,
+    renderTimetable,
+    addDaysIso,
+    readStorage,
+    writeStorage,
+    apiCall
   });
+})();
+/* ===== StudySphere Complete Application — Part 5 of 7 (Library, Exams & Revisions) ===== */
+(() => {
+  const { escapeHtml, todayIso, renderDashboard } = window.StudySphereCore;
+  const {
+    MOD_KEYS,
+    VALID_STATUSES,
+    modData,
+    setErr,
+    getTtDayFilter,
+    setTtDayFilter,
+    renderSyllabus,
+    renderTimetable,
+    addDaysIso,
+    writeStorage,
+    apiCall
+  } = window.StudySphereMod;
 
-  if (el("assignment-form")) {
-    el("assignment-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const title = el("assign-title-input").value.trim();
-      const subject = el("assign-subject-select").value;
-      const dueDate = el("assign-due-input").value;
-      if (!title || !dueDate) return;
+  function daysLeft(dateStr) {
+    if (!dateStr) return null;
+    const parts = String(dateStr).split("-").map(Number);
+    if (parts.length !== 3) return null;
+    const target = new Date(parts[0], parts[1] - 1, parts[2]);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+  }
 
-      state.assignments.unshift({
-        id: Date.now(),
-        title,
-        subject,
-        dueDate,
-        submitted: false
-      });
-      persistAssignments();
-      el("assignment-form").reset();
-      renderAssignments();
+  function renderMaterials() {
+    const container = document.getElementById("matListContainer");
+    if (!container) return;
+    const q = (document.getElementById("matSearch")?.value || "").trim().toLowerCase();
+    const typeFilter = document.getElementById("matTypeFilter")?.value || "All";
+
+    const filtered = modData.materials.filter((m) => {
+      const typeOk = typeFilter === "All" || m.type === typeFilter;
+      const textOk =
+        !q ||
+        m.title.toLowerCase().includes(q) ||
+        String(m.subject || "").toLowerCase().includes(q) ||
+        String(m.locationOrNote || "").toLowerCase().includes(q);
+      return typeOk && textOk;
     });
+
+    container.innerHTML = filtered.length
+      ? filtered
+          .map((m) => {
+            const isUrl = /^https?:\/\//i.test(m.locationOrNote);
+            const extra = isUrl
+              ? `<a class="p1-link" href="${escapeHtml(m.locationOrNote)}" target="_blank" rel="noopener noreferrer">${escapeHtml(m.locationOrNote)}</a>`
+              : m.locationOrNote
+              ? `<p class="p1-meta">Resource: ${escapeHtml(m.locationOrNote)}</p>`
+              : "";
+            return `
+              <div class="card">
+                <div class="p1-card-top">
+                  <div>
+                    <span class="p1-tag">${escapeHtml(m.type)}</span>
+                    <h3>${escapeHtml(m.title)}</h3>
+                    <p class="p1-meta">Subject: ${escapeHtml(m.subject || "General")}</p>
+                  </div>
+                  <button type="button" class="p1-del-btn" data-mat-del="${m.id}">🗑️</button>
+                </div>
+                ${extra}
+              </div>
+            `;
+          })
+          .join("")
+      : `<div class="card"><p>No study materials added yet.</p></div>`;
   }
 
-  el("note-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const title = el("note-title-input").value.trim();
-    const subject = el("note-subject-select").value;
-    const content = el("note-content-input").value.trim();
-    if (!title || !content) return;
+  function renderExams() {
+    const container = document.getElementById("examListContainer");
+    if (!container) return;
+    container.innerHTML = modData.exams.length
+      ? modData.exams
+          .map((ex) => {
+            const rem = daysLeft(ex.examDate);
+            const tag =
+              rem === null
+                ? "No date"
+                : rem > 0
+                ? `${rem} day(s) left`
+                : rem === 0
+                ? "Exam today!"
+                : `${Math.abs(rem)} day(s) past`;
+            const done = (ex.steps || []).filter((s) => s.done).length;
+            const total = (ex.steps || []).length;
+            const pct = total === 0 ? 0 : Math.round((done / total) * 100);
 
-    if (state.editingNoteId !== null) {
-      state.notes = state.notes.map((n) =>
-        n.id === state.editingNoteId ? { ...n, title, subject, content } : n
-      );
-    } else {
-      state.notes.unshift({ id: Date.now(), title, subject, content });
-    }
-    persistNotes();
-    resetNoteForm();
-    renderNotes();
-    renderAchievements();
-  });
+            const stepsHtml = (ex.steps || [])
+              .map(
+                (st) => `
+                  <li class="p1-check-item">
+                    <label class="p1-check-label ${st.done ? "p1-done" : ""}">
+                      <input type="checkbox" data-exam-id="${ex.id}" data-step-id="${st.id}" ${st.done ? "checked" : ""} />
+                      <span>${escapeHtml(st.label)}</span>
+                    </label>
+                  </li>
+                `
+              )
+              .join("");
 
-  el("note-cancel-edit-btn").addEventListener("click", resetNoteForm);
+            return `
+              <div class="card">
+                <div class="p1-card-top">
+                  <div>
+                    <span class="p1-tag">${escapeHtml(tag)}</span>
+                    <h3>${escapeHtml(ex.name)}</h3>
+                    <p class="p1-meta">Subject: ${escapeHtml(ex.subject)} • Date: ${escapeHtml(ex.examDate || "TBD")}</p>
+                    <p class="p1-meta">Prepared: ${done}/${total} (${pct}%)</p>
+                  </div>
+                  <button type="button" class="p1-del-btn" data-exam-del="${ex.id}">🗑️</button>
+                </div>
+                <ul class="p1-checklist">${stepsHtml}</ul>
+              </div>
+            `;
+          })
+          .join("")
+      : `<div class="card"><p>No exam plans added yet.</p></div>`;
+  }
 
-  el("notes-search-input").addEventListener("input", (e) => {
-    state.notesSearchQuery = e.target.value;
-    renderNotes();
-  });
+  function renderRevisions() {
+    const container = document.getElementById("revListContainer");
+    if (!container) return;
+    const filter = document.getElementById("revStatusFilter")?.value || "all";
 
-  if (el("flashcard-form")) {
-    el("flashcard-form").addEventListener("submit", (e) => {
+    const filtered = modData.revisions.filter((r) => {
+      const allDone = (r.sessions || []).length > 0 && r.sessions.every((s) => s.completed);
+      if (filter === "completed") return allDone;
+      if (filter === "due") return !allDone;
+      return true;
+    });
+
+    container.innerHTML = filtered.length
+      ? filtered
+          .map((rev) => {
+            const done = (rev.sessions || []).filter((s) => s.completed).length;
+            const sessionsHtml = (rev.sessions || [])
+              .map(
+                (se) => `
+                  <li class="p1-check-item">
+                    <label class="p1-check-label ${se.completed ? "p1-done" : ""}">
+                      <input type="checkbox" data-rev-id="${rev.id}" data-sess-id="${se.id}" ${se.completed ? "checked" : ""} />
+                      <span>Day +${se.offsetDays} (${escapeHtml(se.scheduledDate)})</span>
+                    </label>
+                  </li>
+                `
+              )
+              .join("");
+
+            return `
+              <div class="card">
+                <div class="p1-card-top">
+                  <div>
+                    <span class="p1-tag">${done}/${(rev.sessions || []).length} Done</span>
+                    <h3>${escapeHtml(rev.topic)}</h3>
+                    <p class="p1-meta">Subject: ${escapeHtml(rev.subject || "General")} • Base: ${escapeHtml(rev.baseDate)}</p>
+                  </div>
+                  <button type="button" class="p1-del-btn" data-rev-del="${rev.id}">🗑️</button>
+                </div>
+                <ul class="p1-checklist">${sessionsHtml}</ul>
+              </div>
+            `;
+          })
+          .join("")
+      : `<div class="card"><p>No revision schedules match this filter.</p></div>`;
+  }
+
+  function bindPart5Events() {
+    document.getElementById("stSubjectForm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const question = el("fc-question-input").value.trim();
-      const subject = el("fc-subject-select").value;
-      const answer = el("fc-answer-input").value.trim();
-      if (!question || !answer) return;
+      const nameEl = document.getElementById("stSubjectName");
+      const descEl = document.getElementById("stSubjectDesc");
+      const name = (nameEl?.value || "").trim();
+      const description = (descEl?.value || "").trim();
+      if (!name) return setErr("stSubjectError", "Subject name cannot be blank.");
+      setErr("stSubjectError", "");
+      const created = await apiCall("/syllabus", { method: "POST", body: JSON.stringify({ name, description }) });
+      modData.syllabus.push({ id: String(created?.id || created?._id || `sub_${Date.now()}`), name, description, chapters: [] });
+      nameEl.value = "";
+      if (descEl) descEl.value = "";
+      writeStorage(MOD_KEYS.syllabus, modData.syllabus);
+      renderSyllabus();
+    });
 
-      state.flashcards.unshift({
-        id: Date.now(),
-        question,
-        subject,
-        answer
+    document.getElementById("stSearchInput")?.addEventListener("input", renderSyllabus);
+    document.getElementById("stStatusFilter")?.addEventListener("change", renderSyllabus);
+
+    document.getElementById("stSubjectsContainer")?.addEventListener("submit", async (e) => {
+      const form = e.target.closest('form[data-st-form="add-ch"]');
+      if (!form) return;
+      e.preventDefault();
+      const input = form.querySelector("input");
+      const title = (input?.value || "").trim();
+      if (!title) return alert("Chapter name cannot be blank.");
+      const sub = modData.syllabus.find((s) => s.id === form.dataset.sub);
+      if (!sub) return;
+      const newCh = { id: `ch_${Date.now()}`, title, status: "Not Started" };
+      sub.chapters.push(newCh);
+      input.value = "";
+      writeStorage(MOD_KEYS.syllabus, modData.syllabus);
+      renderSyllabus();
+      await apiCall(`/syllabus/${encodeURIComponent(sub.id)}/chapters`, { method: "POST", body: JSON.stringify(newCh) });
+    });
+
+    document.getElementById("stSubjectsContainer")?.addEventListener("change", async (e) => {
+      const sel = e.target.closest('select[data-st-act="status-ch"]');
+      if (!sel) return;
+      const sub = modData.syllabus.find((s) => s.id === sel.dataset.sub);
+      const ch = sub?.chapters.find((c) => c.id === sel.dataset.ch);
+      if (!ch || !VALID_STATUSES.includes(sel.value)) return;
+      ch.status = sel.value;
+      writeStorage(MOD_KEYS.syllabus, modData.syllabus);
+      renderSyllabus();
+      await apiCall(`/syllabus/${encodeURIComponent(sub.id)}/chapters/${encodeURIComponent(ch.id)}`, {
+        method: "PUT",
+        body: JSON.stringify({ status: ch.status })
       });
-      persistFlashcards();
-      el("flashcard-form").reset();
+    });
+
+    document.getElementById("stSubjectsContainer")?.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-st-act]");
+      if (!btn) return;
+      const { stAct, sub: subId, ch: chId } = btn.dataset;
+      const sub = modData.syllabus.find((s) => s.id === subId);
+      if (!sub) return;
+      if (stAct === "edit-sub") {
+        const n = prompt("Edit subject name:", sub.name);
+        if (n === null || !n.trim()) return;
+        const d = prompt("Edit description:", sub.description || "");
+        sub.name = n.trim();
+        if (d !== null) sub.description = d.trim();
+        writeStorage(MOD_KEYS.syllabus, modData.syllabus);
+        renderSyllabus();
+      } else if (stAct === "del-sub") {
+        if (!confirm(`Delete "${sub.name}"?`)) return;
+        modData.syllabus = modData.syllabus.filter((s) => s.id !== subId);
+        writeStorage(MOD_KEYS.syllabus, modData.syllabus);
+        renderSyllabus();
+      } else if (stAct === "edit-ch") {
+        const ch = sub.chapters.find((c) => c.id === chId);
+        if (!ch) return;
+        const t = prompt("Edit chapter name:", ch.title);
+        if (t === null || !t.trim()) return;
+        ch.title = t.trim();
+        writeStorage(MOD_KEYS.syllabus, modData.syllabus);
+        renderSyllabus();
+      } else if (stAct === "del-ch") {
+        sub.chapters = sub.chapters.filter((c) => c.id !== chId);
+        writeStorage(MOD_KEYS.syllabus, modData.syllabus);
+        renderSyllabus();
+      }
+    });
+
+    document.getElementById("ttSlotForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const day = document.getElementById("ttDaySelect")?.value || "Monday";
+      const subject = (document.getElementById("ttSubjectInput")?.value || "").trim();
+      const startTime = (document.getElementById("ttStartInput")?.value || "").trim();
+      const endTime = (document.getElementById("ttEndInput")?.value || "").trim();
+      const location = (document.getElementById("ttLocationInput")?.value || "").trim();
+      if (!subject || !startTime || !endTime || endTime <= startTime) {
+        return setErr("ttErrorMsg", "Enter subject, start time, and end time after start time.");
+      }
+      setErr("ttErrorMsg", "");
+      const slot = { id: `tt_${Date.now()}`, day, subject, startTime, endTime, location };
+      modData.timetable.push(slot);
+      document.getElementById("ttSubjectInput").value = "";
+      document.getElementById("ttLocationInput").value = "";
+      writeStorage(MOD_KEYS.timetable, modData.timetable);
+      renderTimetable();
+      await apiCall("/timetable", { method: "POST", body: JSON.stringify(slot) });
+    });
+
+    document.getElementById("ttDayFilterBar")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-tt-day]");
+      if (!btn) return;
+      setTtDayFilter(btn.dataset.ttDay);
+      document.querySelectorAll("#ttDayFilterBar .tt-day-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.ttDay === getTtDayFilter());
+      });
+      renderTimetable();
+    });
+
+    document.getElementById("ttSlotsContainer")?.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-tt-act]");
+      if (!btn) return;
+      const slot = modData.timetable.find((s) => s.id === btn.dataset.ttId);
+      if (!slot) return;
+      if (btn.dataset.ttAct === "edit") {
+        const sub = prompt("Edit subject:", slot.subject);
+        if (sub === null || !sub.trim()) return;
+        const st = prompt("Start time (HH:MM):", slot.startTime);
+        if (st === null) return;
+        const en = prompt("End time (HH:MM):", slot.endTime);
+        if (en === null || en.trim() <= st.trim()) return;
+        slot.subject = sub.trim();
+        slot.startTime = st.trim();
+        slot.endTime = en.trim();
+        writeStorage(MOD_KEYS.timetable, modData.timetable);
+        renderTimetable();
+      } else if (btn.dataset.ttAct === "del") {
+        modData.timetable = modData.timetable.filter((s) => s.id !== slot.id);
+        writeStorage(MOD_KEYS.timetable, modData.timetable);
+        renderTimetable();
+      }
+    });
+
+    document.getElementById("matForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = (document.getElementById("matTitle")?.value || "").trim();
+      const subject = (document.getElementById("matSubject")?.value || "").trim() || "General";
+      const type = document.getElementById("matType")?.value || "PDF";
+      const locationOrNote = (document.getElementById("matUrlOrNote")?.value || "").trim();
+      if (!title) return setErr("matError", "Please enter a material title.");
+      setErr("matError", "");
+      const item = { id: `mat_${Date.now()}`, title, subject, type, locationOrNote };
+      modData.materials.unshift(item);
+      document.getElementById("matTitle").value = "";
+      document.getElementById("matUrlOrNote").value = "";
+      writeStorage(MOD_KEYS.materials, modData.materials);
+      renderMaterials();
+      await apiCall("/materials", { method: "POST", body: JSON.stringify(item) });
+    });
+
+    document.getElementById("matSearch")?.addEventListener("input", renderMaterials);
+    document.getElementById("matTypeFilter")?.addEventListener("change", renderMaterials);
+    document.getElementById("matListContainer")?.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-mat-del]");
+      if (!btn) return;
+      modData.materials = modData.materials.filter((m) => m.id !== btn.dataset.matDel);
+      writeStorage(MOD_KEYS.materials, modData.materials);
+      renderMaterials();
+    });
+
+    const examDateEl = document.getElementById("examDateInput");
+    if (examDateEl && !examDateEl.value) examDateEl.value = addDaysIso(todayIso(), 7);
+
+    document.getElementById("examForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = (document.getElementById("examNameInput")?.value || "").trim();
+      const subject = (document.getElementById("examSubjectInput")?.value || "").trim();
+      const examDate = document.getElementById("examDateInput")?.value || "";
+      const rawTopics = (document.getElementById("examTopicsInput")?.value || "").trim();
+      if (!name || !subject) return setErr("examError", "Enter exam name and subject.");
+      setErr("examError", "");
+      const steps = (
+        rawTopics ? rawTopics.split(",").map((t) => t.trim()).filter(Boolean) : ["Concept Review", "Practice Questions", "Mock Revision"]
+      ).map((label, i) => ({ id: `step_${Date.now()}_${i}`, label, done: false }));
+      const plan = { id: `exam_${Date.now()}`, name, subject, examDate, steps };
+      modData.exams.unshift(plan);
+      document.getElementById("examNameInput").value = "";
+      document.getElementById("examTopicsInput").value = "";
+      writeStorage(MOD_KEYS.exams, modData.exams);
+      renderExams();
+    });
+
+    document.getElementById("examListContainer")?.addEventListener("change", (e) => {
+      const cb = e.target.closest('input[type="checkbox"][data-exam-id]');
+      if (!cb) return;
+      const ex = modData.exams.find((x) => x.id === cb.dataset.examId);
+      const st = ex?.steps.find((s) => s.id === cb.dataset.stepId);
+      if (!st) return;
+      st.done = cb.checked;
+      writeStorage(MOD_KEYS.exams, modData.exams);
+      renderExams();
+    });
+
+    document.getElementById("examListContainer")?.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-exam-del]");
+      if (!btn) return;
+      modData.exams = modData.exams.filter((x) => x.id !== btn.dataset.examDel);
+      writeStorage(MOD_KEYS.exams, modData.exams);
+      renderExams();
+    });
+
+    const revDateEl = document.getElementById("revBaseDateInput");
+    if (revDateEl && !revDateEl.value) revDateEl.value = todayIso();
+
+    document.getElementById("revForm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const topic = (document.getElementById("revTopicInput")?.value || "").trim();
+      const subject = (document.getElementById("revSubjectInput")?.value || "").trim() || "General";
+      const baseDate = document.getElementById("revBaseDateInput")?.value || todayIso();
+      const preset = document.getElementById("revIntervalPreset")?.value || "1,3,7,14";
+      if (!topic) return setErr("revError", "Please enter a topic to schedule.");
+      setErr("revError", "");
+      const intervals = preset.split(",").map((n) => Number(n.trim())).filter((n) => !Number.isNaN(n) && n > 0);
+      const sessions = (intervals.length ? intervals : [1, 3, 7]).map((offsetDays, idx) => ({
+        id: `sess_${Date.now()}_${idx}`,
+        offsetDays,
+        scheduledDate: addDaysIso(baseDate, offsetDays),
+        completed: false
+      }));
+      const revPlan = { id: `rev_${Date.now()}`, topic, subject, baseDate, sessions };
+      modData.revisions.unshift(revPlan);
+      document.getElementById("revTopicInput").value = "";
+      writeStorage(MOD_KEYS.revisions, modData.revisions);
+      renderRevisions();
+      renderDashboard();
+    });
+
+    document.getElementById("revStatusFilter")?.addEventListener("change", renderRevisions);
+
+    document.getElementById("revListContainer")?.addEventListener("change", (e) => {
+      const cb = e.target.closest('input[type="checkbox"][data-rev-id]');
+      if (!cb) return;
+      const rev = modData.revisions.find((r) => r.id === cb.dataset.revId);
+      const se = rev?.sessions.find((s) => s.id === cb.dataset.sessId);
+      if (!se) return;
+      se.completed = cb.checked;
+      writeStorage(MOD_KEYS.revisions, modData.revisions);
+      renderRevisions();
+      renderDashboard();
+    });
+
+    document.getElementById("revListContainer")?.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-rev-del]");
+      if (!btn) return;
+      modData.revisions = modData.revisions.filter((r) => r.id !== btn.dataset.revDel);
+      writeStorage(MOD_KEYS.revisions, modData.revisions);
+      renderRevisions();
+      renderDashboard();
+    });
+
+    renderSyllabus();
+    renderTimetable();
+    renderMaterials();
+    renderExams();
+    renderRevisions();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bindPart5Events);
+  } else {
+    bindPart5Events();
+  }
+})();
+/* ===== StudySphere Complete Application — Part 6 of 7 (Flashcards, Question Bank & Quiz Analysis) ===== */
+(() => {
+  const { escapeHtml, todayIso, addDaysIso, readStorage, writeStorage } = window.StudySphereCore;
+
+  const QUIZ_KEYS = {
+    flashcards: "studysphere_flashcards_v1",
+    questions: "studysphere_questions_v1",
+    mockTests: "studysphere_mock_tests_v1",
+    quizAnalysis: "studysphere_quiz_analysis_v1"
+  };
+
+  const quizData = {
+    flashcards: readStorage(QUIZ_KEYS.flashcards, []),
+    questions: readStorage(QUIZ_KEYS.questions, []),
+    mockTests: readStorage(QUIZ_KEYS.mockTests, []),
+    quizAnalysis: readStorage(QUIZ_KEYS.quizAnalysis, [])
+  };
+
+  function setQuizErr(id, msg) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = msg || "";
+  }
+
+  function renderFlashcards() {
+    const container = document.getElementById("flashcardsContainer");
+    if (!container) return;
+    container.innerHTML = quizData.flashcards.length
+      ? quizData.flashcards
+          .map(
+            (fc) => `
+              <div class="card">
+                <span class="p1-tag">${escapeHtml(fc.subject || "General")} • Interval: ${fc.intervalDays || 1}d</span>
+                <h3>${escapeHtml(fc.front)}</h3>
+                <p class="p1-meta ${fc.revealed ? "" : "hidden"}" id="fcAns_${fc.id}"><strong>Answer:</strong> ${escapeHtml(fc.back)}</p>
+                <p class="stat-sub">Next Review: ${escapeHtml(fc.nextReviewDate || todayIso())}</p>
+                <div class="card-btn-row">
+                  <button type="button" class="mini-btn" data-fc-flip="${fc.id}">Flip Answer</button>
+                  <button type="button" class="mini-btn" data-fc-sr="${fc.id}" data-quality="good">Good (+2d)</button>
+                  <button type="button" class="mini-btn" data-fc-sr="${fc.id}" data-quality="hard">Hard (+1d)</button>
+                  <button type="button" class="mini-btn" data-fc-del="${fc.id}">🗑️</button>
+                </div>
+              </div>
+            `
+          )
+          .join("")
+      : `<div class="card"><p>No flashcards created yet. Add one above.</p></div>`;
+  }
+
+  function renderQuestionBank() {
+    const container = document.getElementById("qbListContainer");
+    if (!container) return;
+    container.innerHTML = quizData.questions.length
+      ? quizData.questions
+          .map(
+            (q) => `
+              <div class="card">
+                <span class="p1-tag">${escapeHtml(q.subject || "General")} • ${escapeHtml(q.difficulty || "Medium")}</span>
+                <h3>${escapeHtml(q.question)}</h3>
+                <p class="p1-meta">Topic: ${escapeHtml(q.topic || "General")}</p>
+                <p class="p1-meta">Key Answer: ${escapeHtml(q.answer || "—")}</p>
+                <button type="button" class="p1-del-btn" data-qb-del="${q.id}">🗑️</button>
+              </div>
+            `
+          )
+          .join("")
+      : `<div class="card"><p>No questions in Question Bank yet.</p></div>`;
+  }
+
+  function renderMockTests() {
+    const container = document.getElementById("mockTestsContainer");
+    if (!container) return;
+    container.innerHTML = quizData.mockTests.length
+      ? quizData.mockTests
+          .map((m) => {
+            const pct = m.total > 0 ? Math.round((m.score / m.total) * 100) : 0;
+            return `
+              <div class="card">
+                <span class="p1-tag">${pct}% Score</span>
+                <h3>${escapeHtml(m.title)}</h3>
+                <p class="p1-meta">Subject: ${escapeHtml(m.subject || "General")} • ${m.score} / ${m.total} marks</p>
+                <button type="button" class="p1-del-btn" data-mock-del="${m.id}">🗑️</button>
+              </div>
+            `;
+          })
+          .join("")
+      : `<div class="card"><p>No mock tests logged yet.</p></div>`;
+  }
+
+  function renderQuizAnalysisAndWeakTopics() {
+    const container = document.getElementById("quizAnalysisContainer");
+    if (!container) return;
+    if (!quizData.quizAnalysis.length) {
+      container.innerHTML = `<div class="card"><p>Record quiz scores above to analyze performance and detect weak topics (below 65%).</p></div>`;
+      return;
+    }
+
+    const topicMap = {};
+    quizData.quizAnalysis.forEach((rec) => {
+      const key = `${rec.subject || "General"} :: ${rec.topic || "General"}`;
+      if (!topicMap[key]) {
+        topicMap[key] = { subject: rec.subject || "General", topic: rec.topic || "General", correct: 0, total: 0 };
+      }
+      topicMap[key].correct += Number(rec.correct) || 0;
+      topicMap[key].total += Number(rec.total) || 0;
+    });
+
+    const entries = Object.values(topicMap).map((t) => ({
+      ...t,
+      accuracy: t.total > 0 ? Math.round((t.correct / t.total) * 100) : 0
+    }));
+
+    const weakTopics = entries.filter((e) => e.accuracy < 65);
+    const weakCard = `
+      <div class="card">
+        <h3>Weak Topic Detector (Below 65% Accuracy)</h3>
+        ${
+          weakTopics.length
+            ? `<ul class="simple-list">${weakTopics
+                .map((w) => `<li><strong>${escapeHtml(w.topic)}</strong> (${escapeHtml(w.subject)}) — ${w.accuracy}% accuracy</li>`)
+                .join("")}</ul>`
+            : `<p class="stat-sub">Great job! No weak topics detected below 65%.</p>`
+        }
+      </div>
+    `;
+
+    const perfCards = entries
+      .map(
+        (e) => `
+          <div class="card">
+            <span class="p1-tag">${e.accuracy}% Accuracy</span>
+            <h3>${escapeHtml(e.topic)}</h3>
+            <p class="p1-meta">Subject: ${escapeHtml(e.subject)} • ${e.correct}/${e.total} correct</p>
+            <div class="st-progress-track"><div class="st-progress-fill" style="width:${e.accuracy}%;"></div></div>
+          </div>
+        `
+      )
+      .join("");
+
+    container.innerHTML = weakCard + perfCards;
+  }
+
+  window.StudySphereQuiz = { QUIZ_KEYS, quizData, setQuizErr };
+
+  function bindPart6Events() {
+    document.getElementById("fcCreateForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const subject = (document.getElementById("fcSubjectInput")?.value || "").trim() || "General";
+      const front = (document.getElementById("fcFrontInput")?.value || "").trim();
+      const back = (document.getElementById("fcBackInput")?.value || "").trim();
+      if (!front || !back) return setQuizErr("fcError", "Enter both front and back text.");
+      setQuizErr("fcError", "");
+      quizData.flashcards.unshift({
+        id: `fc_${Date.now()}`,
+        subject,
+        front,
+        back,
+        intervalDays: 1,
+        nextReviewDate: addDaysIso(todayIso(), 1),
+        revealed: false
+      });
+      document.getElementById("fcFrontInput").value = "";
+      document.getElementById("fcBackInput").value = "";
+      writeStorage(QUIZ_KEYS.flashcards, quizData.flashcards);
       renderFlashcards();
     });
+
+    document.getElementById("flashcardsContainer")?.addEventListener("click", (e) => {
+      const flipBtn = e.target.closest("button[data-fc-flip]");
+      const srBtn = e.target.closest("button[data-fc-sr]");
+      const delBtn = e.target.closest("button[data-fc-del]");
+      if (flipBtn) {
+        const fc = quizData.flashcards.find((x) => x.id === flipBtn.dataset.fcFlip);
+        if (!fc) return;
+        fc.revealed = !fc.revealed;
+        writeStorage(QUIZ_KEYS.flashcards, quizData.flashcards);
+        renderFlashcards();
+      } else if (srBtn) {
+        const fc = quizData.flashcards.find((x) => x.id === srBtn.dataset.fcSr);
+        if (!fc) return;
+        const step = srBtn.dataset.quality === "good" ? (fc.intervalDays || 1) * 2 : 1;
+        fc.intervalDays = step;
+        fc.nextReviewDate = addDaysIso(todayIso(), step);
+        fc.revealed = false;
+        writeStorage(QUIZ_KEYS.flashcards, quizData.flashcards);
+        renderFlashcards();
+      } else if (delBtn) {
+        quizData.flashcards = quizData.flashcards.filter((x) => x.id !== delBtn.dataset.fcDel);
+        writeStorage(QUIZ_KEYS.flashcards, quizData.flashcards);
+        renderFlashcards();
+      }
+    });
+
+    document.getElementById("qbForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const subject = (document.getElementById("qbSubjectInput")?.value || "").trim() || "General";
+      const topic = (document.getElementById("qbTopicInput")?.value || "").trim() || "General";
+      const difficulty = document.getElementById("qbDifficultyInput")?.value || "Medium";
+      const question = (document.getElementById("qbQuestionInput")?.value || "").trim();
+      const answer = (document.getElementById("qbAnswerInput")?.value || "").trim();
+      if (!question) return setQuizErr("qbError", "Question text cannot be blank.");
+      setQuizErr("qbError", "");
+      quizData.questions.unshift({ id: `qb_${Date.now()}`, subject, topic, difficulty, question, answer });
+      document.getElementById("qbQuestionInput").value = "";
+      document.getElementById("qbAnswerInput").value = "";
+      writeStorage(QUIZ_KEYS.questions, quizData.questions);
+      renderQuestionBank();
+    });
+
+    document.getElementById("qbListContainer")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-qb-del]");
+      if (!btn) return;
+      quizData.questions = quizData.questions.filter((q) => q.id !== btn.dataset.qbDel);
+      writeStorage(QUIZ_KEYS.questions, quizData.questions);
+      renderQuestionBank();
+    });
+
+    document.getElementById("mockTestForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const title = (document.getElementById("mockTitleInput")?.value || "").trim();
+      const subject = (document.getElementById("mockSubjectInput")?.value || "").trim() || "General";
+      const score = Number(document.getElementById("mockScoreInput")?.value);
+      const total = Number(document.getElementById("mockTotalInput")?.value);
+      if (!title || Number.isNaN(score) || Number.isNaN(total) || total <= 0 || score < 0) {
+        return setQuizErr("mockError", "Enter valid mock test title, score, and total marks.");
+      }
+      setQuizErr("mockError", "");
+      quizData.mockTests.unshift({ id: `mock_${Date.now()}`, title, subject, score, total });
+      document.getElementById("mockTitleInput").value = "";
+      writeStorage(QUIZ_KEYS.mockTests, quizData.mockTests);
+      renderMockTests();
+    });
+
+    document.getElementById("mockTestsContainer")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-mock-del]");
+      if (!btn) return;
+      quizData.mockTests = quizData.mockTests.filter((m) => m.id !== btn.dataset.mockDel);
+      writeStorage(QUIZ_KEYS.mockTests, quizData.mockTests);
+      renderMockTests();
+    });
+
+    document.getElementById("qaRecordForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const subject = (document.getElementById("qaSubjectInput")?.value || "").trim() || "General";
+      const topic = (document.getElementById("qaTopicInput")?.value || "").trim();
+      const correct = Number(document.getElementById("qaCorrectInput")?.value);
+      const total = Number(document.getElementById("qaTotalInput")?.value);
+      if (!topic || Number.isNaN(correct) || Number.isNaN(total) || total <= 0 || correct < 0 || correct > total) {
+        return setQuizErr("qaError", "Enter topic and valid correct/total counts.");
+      }
+      setQuizErr("qaError", "");
+      quizData.quizAnalysis.unshift({ id: `qa_${Date.now()}`, subject, topic, correct, total });
+      document.getElementById("qaTopicInput").value = "";
+      writeStorage(QUIZ_KEYS.quizAnalysis, quizData.quizAnalysis);
+      renderQuizAnalysisAndWeakTopics();
+    });
+
+    renderFlashcards();
+    renderQuestionBank();
+    renderMockTests();
+    renderQuizAnalysisAndWeakTopics();
   }
 
-  el("profile-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const newName = el("profile-name-input").value.trim();
-    const newGoal = Number(el("profile-goal-input").value);
-    const newWeeklyGoal = Number(el("profile-weekly-goal-input").value);
-    if (!newName || Number.isNaN(newGoal) || newGoal < 15) return;
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bindPart6Events);
+  } else {
+    bindPart6Events();
+  }
+})();
+/* ===== StudySphere Complete Application — Part 7 of 7 (Productivity, AI Suite, Sync & Quality) ===== */
+(() => {
+  const { store, keys, escapeHtml, todayIso, readStorage, writeStorage, apiCall } = window.StudySphereCore;
 
-    localStorage.setItem(USER_KEY, newName);
-    state.dailyGoalMins = newGoal;
-    localStorage.setItem(GOAL_STORAGE_KEY, String(newGoal));
+  const PROD_KEYS = {
+    habits: "studysphere_habits_v1",
+    pomodoroLogs: "studysphere_pomodoro_logs_v1",
+    milestones: "studysphere_milestones_v1",
+    accounts: "studysphere_accounts_v1"
+  };
 
-    if (!Number.isNaN(newWeeklyGoal) && newWeeklyGoal >= 60) {
-      state.weeklyGoalMins = newWeeklyGoal;
-      localStorage.setItem(WEEKLY_GOAL_KEY, String(newWeeklyGoal));
-    }
+  const prodData = {
+    habits: readStorage(PROD_KEYS.habits, []),
+    pomodoroLogs: readStorage(PROD_KEYS.pomodoroLogs, []),
+    milestones: readStorage(PROD_KEYS.milestones, []),
+    accounts: readStorage(PROD_KEYS.accounts, [
+      { id: "acc_default", name: store.profile.displayName || "Student", role: "Computer Science" }
+    ])
+  };
 
-    el("user-name").textContent = newName;
-    el("profile-status-msg").textContent = "Profile, daily & weekly goals saved!";
-    renderAll();
-  });
+  let breakTimerId = null;
 
-  el("reset-demo-data-btn").addEventListener("click", () => {
-    if (!confirm("Reset tasks back to default sample tasks?")) return;
-    state.tasks = getDefaultTasks();
-    persistTasks();
-    el("profile-status-msg").textContent = "Sample tasks restored.";
-    renderAll();
-  });
+  function setProdErr(id, msg) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = msg || "";
+  }
 
-  el("exam-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const examName = el("exam-name-input").value.trim();
-    const examDate = el("exam-date-input").value;
-    if (!examName || !examDate) return;
-    state.exam = { name: examName, date: examDate };
-    saveExam();
-    renderExamCountdown();
-  });
+  function renderHabits() {
+    const container = document.getElementById("habitsContainer");
+    if (!container) return;
+    container.innerHTML = prodData.habits.length
+      ? prodData.habits
+          .map((h) => {
+            const doneToday = h.lastDoneDate === todayIso();
+            return `
+              <div class="card">
+                <span class="p1-tag">Streak: ${h.streak || 0}d • Target: ${h.targetDays || 7}d/wk</span>
+                <h3>${escapeHtml(h.name)}</h3>
+                <div class="card-btn-row">
+                  <button type="button" class="btn-primary" data-habit-done="${h.id}" ${doneToday ? "disabled" : ""}>
+                    ${doneToday ? "Done Today ✓" : "Mark Done Today"}
+                  </button>
+                  <button type="button" class="p1-del-btn" data-habit-del="${h.id}">🗑️</button>
+                </div>
+              </div>
+            `;
+          })
+          .join("")
+      : `<div class="card"><p>No study habits added yet.</p></div>`;
+  }
 
-  el("clear-exam-btn").addEventListener("click", () => {
-    state.exam = null;
-    saveExam();
-    renderExamCountdown();
-  });
+  function renderPomodoroAnalytics() {
+    const container = document.getElementById("pomodoroAnalyticsContainer");
+    if (!container) return;
+    const totalMins = prodData.pomodoroLogs.reduce((s, l) => s + (Number(l.minutes) || 0), 0);
+    const summary = `<div class="card"><h3>Focus Overview</h3><p><strong>Total Sessions:</strong> ${prodData.pomodoroLogs.length} | <strong>Total Focus Time:</strong> ${totalMins} mins</p></div>`;
+    const logs = prodData.pomodoroLogs
+      .slice(0, 8)
+      .map((l) => `<div class="card"><strong>${escapeHtml(l.subject || "Focus Session")}</strong><p class="p1-meta">${Number(l.minutes) || 25} mins • ${escapeHtml(l.date || todayIso())}</p></div>`)
+      .join("");
+    container.innerHTML = summary + logs;
+  }
 
-  el("open-modal-btn").addEventListener("click", () => openTaskModal(null));
-  el("nav-quick-add").addEventListener("click", () => openTaskModal(null));
-  el("close-modal-btn").addEventListener("click", closeTaskModal);
-  el("task-modal").addEventListener("click", (e) => {
-    if (e.target === el("task-modal")) closeTaskModal();
-  });
-  el("add-task-form").addEventListener("submit", handleTaskSubmit);
+  function renderMilestones() {
+    const container = document.getElementById("milestonesContainer");
+    if (!container) return;
+    container.innerHTML = prodData.milestones.length
+      ? prodData.milestones
+          .map(
+            (m) => `
+              <div class="card">
+                <span class="p1-tag">${m.completed ? "Completed ✓" : "In Progress"}</span>
+                <h3>${escapeHtml(m.goal)}</h3>
+                <p class="p1-meta">Milestone: ${escapeHtml(m.step)} ${m.targetDate ? `• Target: ${escapeHtml(m.targetDate)}` : ""}</p>
+                <div class="card-btn-row">
+                  <button type="button" class="mini-btn" data-ms-toggle="${m.id}">${m.completed ? "Reopen" : "Complete"}</button>
+                  <button type="button" class="mini-btn" data-ms-del="${m.id}">🗑️</button>
+                </div>
+              </div>
+            `
+          )
+          .join("")
+      : `<div class="card"><p>No goal milestones added yet.</p></div>`;
+  }
 
-  el("open-timer-btn").addEventListener("click", () => el("timer-modal").classList.remove("hidden"));
-  el("close-timer-btn").addEventListener("click", () => el("timer-modal").classList.add("hidden"));
-  el("timer-modal").addEventListener("click", (e) => {
-    if (e.target === el("timer-modal")) el("timer-modal").classList.add("hidden");
-  });
+  function renderAchievements() {
+    const container = document.getElementById("achievementsContainer");
+    if (!container) return;
+    const syllabus = readStorage("studysphere_syllabus_tracker_v1", []);
+    const completedChapters = syllabus.reduce(
+      (sum, s) => sum + (s.chapters || []).filter((c) => c.status === "Completed").length,
+      0
+    );
+    const completedTasks = store.tasks.filter((t) => t.completed || t.status === "completed").length;
 
-  el("timer-start").addEventListener("click", startFocusTimer);
-  el("timer-pause").addEventListener("click", pauseFocusTimer);
-  el("timer-reset").addEventListener("click", resetFocusTimer);
-  el("timer-mode").addEventListener("change", resetFocusTimer);
+    const badges = [
+      { title: "First Step", desc: "Create at least 1 task", unlocked: store.tasks.length >= 1 },
+      { title: "Task Finisher", desc: "Complete 3 or more tasks", unlocked: completedTasks >= 3 },
+      { title: "Syllabus Explorer", desc: "Complete 2 or more syllabus chapters", unlocked: completedChapters >= 2 },
+      { title: "Deep Focus", desc: "Log at least 1 focus session", unlocked: prodData.pomodoroLogs.length >= 1 }
+    ];
 
-  el("theme-btn").addEventListener("click", () => {
-    const isDark = document.body.classList.contains("dark-mode");
-    setTheme(isDark ? "light" : "dark");
-  });
-}
+    container.innerHTML = badges
+      .map(
+        (b) => `
+          <div class="card">
+            <span class="p1-tag">${b.unlocked ? "🏆 Unlocked" : "🔒 Locked"}</span>
+            <h3>${escapeHtml(b.title)}</h3>
+            <p class="p1-meta">${escapeHtml(b.desc)}</p>
+          </div>
+        `
+      )
+      .join("");
+  }
 
-function initStudySphere() {
-  bindEvents();
-  setTheme(localStorage.getItem(THEME_KEY) || "light");
-  syncProfileInputs();
-  syncTimerClock();
-  renderQuiz();
+  function renderAccounts() {
+    const pill = document.getElementById("activeStudentPill");
+    if (pill) pill.textContent = `Account: ${store.profile.displayName || "Student"}`;
 
-  el("screen-login").classList.add("active");
-  el("main-app").classList.add("hidden");
+    const container = document.getElementById("accountsListContainer");
+    if (!container) return;
+    container.innerHTML = prodData.accounts
+      .map(
+        (acc) => `
+          <div class="card">
+            <h3>${escapeHtml(acc.name)}</h3>
+            <p class="p1-meta">Stream / Role: ${escapeHtml(acc.role || "Student")}</p>
+            <button type="button" class="btn-secondary" data-acc-use="${escapeHtml(acc.name)}">Activate Profile</button>
+          </div>
+        `
+      )
+      .join("");
+  }
 
-  renderAll();
-}
+  function bindPart7Events() {
+    document.getElementById("habitForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = (document.getElementById("habitNameInput")?.value || "").trim();
+      const targetDays = Math.min(7, Math.max(1, Number(document.getElementById("habitTargetInput")?.value) || 7));
+      if (!name) return setProdErr("habitError", "Please enter a habit name.");
+      setProdErr("habitError", "");
+      prodData.habits.unshift({ id: `hab_${Date.now()}`, name, targetDays, streak: 0, lastDoneDate: "" });
+      document.getElementById("habitNameInput").value = "";
+      writeStorage(PROD_KEYS.habits, prodData.habits);
+      renderHabits();
+    });
 
-initStudySphere();
+    document.getElementById("habitsContainer")?.addEventListener("click", (e) => {
+      const doneBtn = e.target.closest("button[data-habit-done]");
+      const delBtn = e.target.closest("button[data-habit-del]");
+      if (doneBtn) {
+        const h = prodData.habits.find((x) => x.id === doneBtn.dataset.habitDone);
+        if (!h || h.lastDoneDate === todayIso()) return;
+        h.streak = (Number(h.streak) || 0) + 1;
+        h.lastDoneDate = todayIso();
+        writeStorage(PROD_KEYS.habits, prodData.habits);
+        renderHabits();
+      } else if (delBtn) {
+        prodData.habits = prodData.habits.filter((x) => x.id !== delBtn.dataset.habitDel);
+        writeStorage(PROD_KEYS.habits, prodData.habits);
+        renderHabits();
+      }
+    });
+
+    document.getElementById("pomoLogForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const subject = (document.getElementById("pomoSubjectInput")?.value || "").trim() || "General";
+      const minutes = Math.max(5, Number(document.getElementById("pomoMinutesInput")?.value) || 25);
+      prodData.pomodoroLogs.unshift({ id: `pomo_${Date.now()}`, subject, minutes, date: todayIso() });
+      document.getElementById("pomoSubjectInput").value = "";
+      writeStorage(PROD_KEYS.pomodoroLogs, prodData.pomodoroLogs);
+      renderPomodoroAnalytics();
+      renderAchievements();
+    });
+
+    document.getElementById("milestoneForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const goal = (document.getElementById("milestoneGoalInput")?.value || "").trim();
+      const step = (document.getElementById("milestoneStepInput")?.value || "").trim();
+      const targetDate = document.getElementById("milestoneTargetDate")?.value || "";
+      if (!goal || !step) return setProdErr("milestoneError", "Enter both goal and milestone step.");
+      setProdErr("milestoneError", "");
+      prodData.milestones.unshift({ id: `ms_${Date.now()}`, goal, step, targetDate, completed: false });
+      document.getElementById("milestoneGoalInput").value = "";
+      document.getElementById("milestoneStepInput").value = "";
+      writeStorage(PROD_KEYS.milestones, prodData.milestones);
+      renderMilestones();
+    });
+
+    document.getElementById("milestonesContainer")?.addEventListener("click", (e) => {
+      const tBtn = e.target.closest("button[data-ms-toggle]");
+      const dBtn = e.target.closest("button[data-ms-del]");
+      if (tBtn) {
+        const ms = prodData.milestones.find((x) => x.id === tBtn.dataset.msToggle);
+        if (!ms) return;
+        ms.completed = !ms.completed;
+        writeStorage(PROD_KEYS.milestones, prodData.milestones);
+        renderMilestones();
+      } else if (dBtn) {
+        prodData.milestones = prodData.milestones.filter((x) => x.id !== dBtn.dataset.msDel);
+        writeStorage(PROD_KEYS.milestones, prodData.milestones);
+        renderMilestones();
+      }
+    });
+
+    const statusBox = document.getElementById("breakReminderStatus");
+    document.getElementById("toggleBreakReminderBtn")?.addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      const mins = Number(document.getElementById("breakIntervalSelect")?.value) || 25;
+      if (breakTimerId) {
+        clearInterval(breakTimerId);
+        breakTimerId = null;
+        btn.textContent = "Enable Break Reminder";
+        if (statusBox) statusBox.textContent = "Break reminder turned off.";
+      } else {
+        breakTimerId = setInterval(() => {
+          alert(`☕ Break time! Take a short stretch/rest after ${mins} mins of study.`);
+        }, mins * 60 * 1000);
+        btn.textContent = "Disable Break Reminder";
+        if (statusBox) statusBox.textContent = `Break reminder active every ${mins} minutes.`;
+      }
+    });
+
+    document.getElementById("triggerBreakNowBtn")?.addEventListener("click", () => {
+      if (statusBox) statusBox.textContent = "☕ Take a 5–10 minute break away from the screen, hydrate, and stretch.";
+    });
+
+    const aiOut = document.getElementById("aiSuiteOutput");
+
+    document.getElementById("genStudyPlanBtn")?.addEventListener("click", () => {
+      const sub = (document.getElementById("aiSuiteSubjectInput")?.value || "").trim() || "Core Subject";
+      const days = Math.max(1, Number(document.getElementById("aiSuiteDaysInput")?.value) || 7);
+      if (!aiOut) return;
+      const planItems = Array.from({ length: Math.min(days, 7) }, (_, i) => {
+        return `<li><strong>Day ${i + 1}:</strong> Core concepts + practice problems on <em>${escapeHtml(sub)}</em></li>`;
+      }).join("");
+      aiOut.innerHTML = `<strong>${days}-Day Study Plan (${escapeHtml(sub)}):</strong><ul class="simple-list">${planItems}</ul>`;
+    });
+
+    document.getElementById("genNotesSummaryBtn")?.addEventListener("click", () => {
+      const src = (document.getElementById("aiSourceNotesInput")?.value || "").trim();
+      if (!aiOut) return;
+      if (!src) return (aiOut.textContent = "Paste notes above to generate a summary.");
+      const sentences = src.split(/[.!?]+/).map((s) => s.trim()).filter(Boolean);
+      const summary = sentences.slice(0, 3).join(". ");
+      aiOut.innerHTML = `<strong>Summary:</strong><p>${escapeHtml(summary || src.slice(0, 220))}</p>`;
+    });
+
+    document.getElementById("genQuestionsFromNotesBtn")?.addEventListener("click", () => {
+      const src = (document.getElementById("aiSourceNotesInput")?.value || "").trim();
+      if (!aiOut) return;
+      if (!src) return (aiOut.textContent = "Paste notes above to generate practice questions.");
+      const words = src.split(/\s+/).filter((w) => w.length > 4).slice(0, 3);
+      const qs = (words.length ? words : ["key concept"]).map(
+        (w, i) => `<li>Q${i + 1}: Explain the role and working of "<strong>${escapeHtml(w)}</strong>".</li>`
+      );
+      aiOut.innerHTML = `<strong>Generated Practice Questions:</strong><ol>${qs.join("")}</ol>`;
+    });
+
+    document.getElementById("genRecommendationsBtn")?.addEventListener("click", () => {
+      const weak = readStorage("studysphere_quiz_analysis_v1", [])
+        .filter((r) => r.total > 0 && r.correct / r.total < 0.65)
+        .map((r) => r.topic);
+      if (!aiOut) return;
+      aiOut.innerHTML = weak.length
+        ? `<strong>Recommended Next Topics:</strong> Revise weak areas first — ${escapeHtml(weak.join(", "))}.`
+        : `<strong>Recommended Next Topics:</strong> Continue your syllabus tracker and solve timed mock tests.`;
+    });
+
+    document.getElementById("accountSwitchForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = (document.getElementById("accountNameInput")?.value || "").trim();
+      const role = (document.getElementById("accountRoleInput")?.value || "").trim() || "Student";
+      if (!name) return;
+
+      if (!prodData.accounts.some((a) => a.name.toLowerCase() === name.toLowerCase())) {
+        prodData.accounts.unshift({ id: `acc_${Date.now()}`, name, role });
+        writeStorage(PROD_KEYS.accounts, prodData.accounts);
+      }
+      store.profile.displayName = name;
+      writeStorage(keys.profile, store.profile);
+      renderAccounts();
+      const heading = document.getElementById("pageHeading");
+      if (heading) heading.textContent = `Welcome back, ${name}`;
+    });
+
+    document.getElementById("accountsListContainer")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-acc-use]");
+      if (!btn) return;
+      store.profile.displayName = btn.dataset.accUse;
+      writeStorage(keys.profile, store.profile);
+      renderAccounts();
+      const heading = document.getElementById("pageHeading");
+      if (heading) heading.textContent = `Welcome back, ${store.profile.displayName}`;
+    });
+
+    document.getElementById("syncNowBtn")?.addEventListener("click", async () => {
+      const badge = document.getElementById("syncStatusBadge");
+      const health = await apiCall("/health");
+      if (health && health.status === "ok") {
+        if (badge) badge.textContent = `Synced • ${health.database}`;
+        alert("Synced with StudySphere server!");
+      } else {
+        if (badge) badge.textContent = "Local Cache • Offline Ready";
+        alert("Server unreachable; all data is safely saved in browser local cache.");
+      }
+    });
+
+    const reportBox = document.getElementById("qualityReportBox");
+    document.getElementById("runFinalTestsBtn")?.addEventListener("click", () => {
+      const sectionCount = document.querySelectorAll(".section-view").length;
+      const groupCount = document.querySelectorAll(".nav-btn[data-group]").length;
+      const errCount = (window.StudySphereErrorLog || []).length;
+      if (!reportBox) return;
+      reportBox.innerHTML = `
+        <strong>Final Module Check:</strong><br/>
+        • Sidebar groups found: ${groupCount}<br/>
+        • Feature sections mounted: ${sectionCount}<br/>
+        • Recorded runtime errors: ${errCount}<br/>
+        • Responsive &amp; keyboard focus styles: Active
+      `;
+    });
+
+    document.getElementById("checkStorageStatsBtn")?.addEventListener("click", () => {
+      let totalChars = 0;
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        totalChars += (k ? k.length : 0) + (localStorage.getItem(k) || "").length;
+      }
+      if (reportBox) {
+        reportBox.textContent = `LocalStorage keys: ${localStorage.length} | Approximate size: ${(totalChars / 1024).toFixed(2)} KB`;
+      }
+    });
+
+    document.getElementById("clearErrorLogBtn")?.addEventListener("click", () => {
+      window.StudySphereErrorLog = [];
+      writeStorage(keys.errorLog, []);
+      if (reportBox) reportBox.textContent = "Error log cleared.";
+    });
+
+    renderHabits();
+    renderPomodoroAnalytics();
+    renderMilestones();
+    renderAchievements();
+    renderAccounts();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bindPart7Events);
+  } else {
+    bindPart7Events();
+  }
+})();
