@@ -725,3 +725,9 @@ button:focus-visible {
     padding: 16px;
   }
 }
+.app-footer {
+  text-align: center;
+  padding: 14px 20px;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
