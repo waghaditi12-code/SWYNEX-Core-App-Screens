@@ -2,672 +2,827 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>StudySphere — Smart Student Productivity &amp; Learning Platform</title>
+  <title>StudySphere — Smart Academic Command Center</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap"
+    rel="stylesheet"
+  />
   <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="data:,">
 </head>
-<body class="dark-theme">
-  <a href="#mainWorkspace" class="skip-link">Skip to main content</a>
+<body class="dark-theme studysphere-body">
+  <div class="ambient-orb orb-violet" aria-hidden="true"></div>
+  <div class="ambient-orb orb-pink" aria-hidden="true"></div>
+  <div class="ambient-orb orb-indigo" aria-hidden="true"></div>
 
-  <div class="app-shell">
-    <!-- Sidebar Navigation: 7 Main Groups -->
-    <aside class="sidebar" id="sidebar" aria-label="StudySphere Sidebar">
-      <div class="brand">
-        <span class="brand-logo" aria-hidden="true">🎓</span>
-        <div>
-          <h1 class="brand-title">StudySphere</h1>
-          <p class="brand-sub" id="syncStatusBadge">Local Cache • Sync Ready</p>
+  <div class="app-shell" id="appShell">
+    <!-- =========================================================
+         LEFT SIDEBAR: 7 ACADEMIC GROUPS, WEEKLY GOAL & STUDENT AUTH
+         ========================================================= -->
+    <aside class="sidebar" id="sidebar" aria-label="StudySphere Primary Navigation">
+      <div class="brand-header">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">S</div>
+          <div class="brand-meta">
+            <h1 class="brand-title">StudySphere</h1>
+            <p class="brand-sub" id="syncStatusBadge">MongoDB + Local Sync</p>
+          </div>
         </div>
+        <button
+          type="button"
+          class="mobile-nav-toggle"
+          id="mobileNavToggle"
+          aria-label="Toggle Menu"
+          aria-expanded="false"
+        >
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
       </div>
 
-      <nav class="nav-menu" aria-label="Primary Navigation">
-        <button type="button" class="nav-btn active" data-group="planning">1. Dashboard &amp; Planning</button>
-        <button type="button" class="nav-btn" data-group="courses">2. Courses &amp; Study Material</button>
-        <button type="button" class="nav-btn" data-group="exams">3. Exam Prep &amp; Practice</button>
-        <button type="button" class="nav-btn" data-group="analytics">4. Analytics &amp; AI Suite</button>
-        <button type="button" class="nav-btn" data-group="productivity">5. Productivity &amp; Motivation</button>
-        <button type="button" class="nav-btn" data-group="data">6. Profile &amp; Data Management</button>
-        <button type="button" class="nav-btn" data-group="settings">7. Settings &amp; Quality</button>
+      <div class="auth-strip">
+        <button type="button" id="authBtn" class="btn-auth-sidebar">
+          <span id="authBtnLabel">Student Login</span>
+        </button>
+        <div class="auth-mini-status" id="sidebarUserBadge">Guest Mode</div>
+      </div>
+
+      <nav class="nav-menu" id="sidebarNav" aria-label="7 Academic Groups">
+        <!-- Group 01: Overview -->
+        <div class="nav-group" data-group="01">
+          <span class="nav-group-label">01. OVERVIEW</span>
+          <button type="button" class="nav-btn active" data-section="dashboard">
+            <span class="nav-dot"></span>
+            <span>Home Bento Dashboard</span>
+          </button>
+          <button type="button" class="nav-btn" data-section="analytics">
+            <span class="nav-dot"></span>
+            <span>Study Analytics &amp; Streak</span>
+          </button>
+        </div>
+
+        <!-- Group 02: Study Planner -->
+        <div class="nav-group" data-group="02">
+          <span class="nav-group-label">02. STUDY PLANNER</span>
+          <button type="button" class="nav-btn" data-section="tasks">
+            <span class="nav-dot"></span>
+            <span>Tasks &amp; Assignments</span>
+          </button>
+          <button type="button" class="nav-btn" data-section="timetable">
+            <span class="nav-dot"></span>
+            <span>Daily Study Timetable</span>
+          </button>
+        </div>
+
+        <!-- Group 03: Coursework -->
+        <div class="nav-group" data-group="03">
+          <span class="nav-group-label">03. COURSEWORK</span>
+          <button type="button" class="nav-btn" data-section="syllabus">
+            <span class="nav-dot"></span>
+            <span>Subject Syllabus Tracker</span>
+          </button>
+          <button type="button" class="nav-btn" data-section="materials">
+            <span class="nav-dot"></span>
+            <span>Material &amp; Notes Library</span>
+          </button>
+        </div>
+
+        <!-- Group 04: Exam Readiness -->
+        <div class="nav-group" data-group="04">
+          <span class="nav-group-label">04. EXAM READINESS</span>
+          <button type="button" class="nav-btn" data-section="exams">
+            <span class="nav-dot"></span>
+            <span>Exam Countdown Planner</span>
+          </button>
+          <button type="button" class="nav-btn" data-section="revision">
+            <span class="nav-dot"></span>
+            <span>Spaced Revision Scheduler</span>
+          </button>
+        </div>
+
+        <!-- Group 05: Smart Practice -->
+        <div class="nav-group" data-group="05">
+          <span class="nav-group-label">05. SMART PRACTICE</span>
+          <button type="button" class="nav-btn" data-section="flashcards">
+            <span class="nav-dot"></span>
+            <span>Active Recall Flashcards</span>
+          </button>
+          <button type="button" class="nav-btn" data-section="quiz">
+            <span class="nav-dot"></span>
+            <span>Question Bank &amp; Mock Test</span>
+          </button>
+        </div>
+
+        <!-- Group 06: Productivity -->
+        <div class="nav-group" data-group="06">
+          <span class="nav-group-label">06. PRODUCTIVITY</span>
+          <button type="button" class="nav-btn" data-section="focus">
+            <span class="nav-dot"></span>
+            <span>Pomodoro Focus Timer</span>
+          </button>
+          <button type="button" class="nav-btn" data-section="gpa">
+            <span class="nav-dot"></span>
+            <span>Semester SGPA / CGPA</span>
+          </button>
+        </div>
+
+        <!-- Group 07: AI & Cloud Data -->
+        <div class="nav-group" data-group="07">
+          <span class="nav-group-label">07. AI &amp; CLOUD DATA</span>
+          <button type="button" class="nav-btn" data-section="assistant">
+            <span class="nav-dot"></span>
+            <span>AI Study Assistant</span>
+          </button>
+          <button type="button" class="nav-btn" data-section="backup">
+            <span class="nav-dot"></span>
+            <span>JSON Backup &amp; Restore</span>
+          </button>
+        </div>
       </nav>
 
       <div class="sidebar-footer">
-        <button type="button" class="btn-secondary" id="langToggleBtn" data-action="toggle-lang">🌐 EN / MR</button>
-        <button type="button" class="btn-secondary" id="themeToggleBtn" data-action="toggle-theme">🌙 Dark Mode</button>
+        <div class="sidebar-goal-card">
+          <div class="flex-between">
+            <span class="muted">Weekly Study Goal</span>
+            <span class="badge-soft" id="sidebarGoalPctBadge">75%</span>
+          </div>
+          <strong class="goal-hours-readout" id="sidebarGoalText">18.0 / 24.0 hrs</strong>
+          <div class="mini-progress-track">
+            <div class="mini-progress-fill" id="sidebarGoalBar" style="width: 75%"></div>
+          </div>
+          <p class="goal-caption">Deep focus + scheduled study blocks</p>
+        </div>
       </div>
     </aside>
 
-    <!-- Main Workspace -->
-    <main class="main-content" id="mainWorkspace" tabindex="-1">
+    <!-- =========================================================
+         MAIN WORKSPACE CANVAS
+         ========================================================= -->
+    <main class="main-content" id="mainContent">
+      <!-- Top SaaS Command Header -->
       <header class="topbar">
-        <div>
-          <h2 id="pageHeading">Welcome back, Student</h2>
-          <p id="pageSubheading">Dashboard &amp; Planning — Daily workspace, tasks, timetable &amp; calendar.</p>
+        <div class="topbar-heading-block">
+          <p class="eyebrow" id="topbarEyebrow">ACADEMIC COMMAND CENTER </p>
+          <h2 id="greetingTitle">Welcome back, Aditi</h2>
+          <p class="topbar-subtitle" id="topbarSubtitle">
+            Track tasks, syllabus mastery, exams, active recall &amp; deep focus sessions
+          </p>
         </div>
+
         <div class="topbar-actions">
-          <span id="activeStudentPill" class="pill-badge">Account: Student (Local)</span>
-          <button type="button" class="btn-primary" id="quickAddTaskBtn">+ New Task</button>
+          <div class="search-wrap">
+            <input
+              type="search"
+              id="globalSearchInput"
+              class="search-input"
+              placeholder="Search tasks, syllabus, notes, exams..."
+              aria-label="Global workspace search"
+            />
+            <button
+              type="button"
+              id="clearSearchBtn"
+              class="search-clear-btn hidden"
+              aria-label="Clear search"
+            >
+              ✕
+            </button>
+          </div>
+          <span class="accent-pill" id="todayDatePill">Dec 2026</span>
+          <button type="button" class="btn-primary" id="quickAddTaskFocusBtn">+ Quick Task</button>
         </div>
       </header>
 
-      <div id="globalAlertBanner" class="alert-banner hidden" role="status" aria-live="polite"></div>
+      <!-- Global Search Results Strip (Shown when typing in search) -->
+      <section id="searchResultsPanel" class="search-results-banner hidden" aria-live="polite">
+        <div class="flex-between">
+          <div>
+            <span class="badge-soft">SEARCH RESULTS</span>
+            <strong id="searchResultsHeading" class="ml-2">Matching items</strong>
+          </div>
+          <button type="button" class="mini-btn" id="resetGlobalSearchBtn">Reset Filter</button>
+        </div>
+        <ul id="searchResultsList" class="clean-list mt-2"></ul>
+      </section>
 
-      <!-- Group 1 Sub-tabs: Dashboard & Planning -->
-      <div class="subtab-bar" id="subtabs-planning">
-        <button type="button" class="subtab-btn active" data-section="home">Home Dashboard</button>
-        <button type="button" class="subtab-btn" data-section="tasks">Tasks &amp; Kanban</button>
-        <button type="button" class="subtab-btn" data-section="timetable">Study Timetable</button>
-        <button type="button" class="subtab-btn" data-section="calendar">Calendar</button>
-      </div>
-      <!-- 1. Home Dashboard -->
-      <section id="home" class="section-view" data-group="planning">
-        <div class="stats-grid">
-          <div class="card">
-            <h3>Tasks Completed</h3>
-            <div class="stat-value" id="dashTasksDone">0 / 0</div>
-            <p class="stat-sub" id="dashCompletionRate">0% completion rate</p>
-          </div>
-          <div class="card">
-            <h3>Study Time Logged</h3>
-            <div class="stat-value" id="dashStudyMinutes">0 min</div>
-            <p class="stat-sub" id="dashDailyGoal">Daily goal progress synced</p>
-          </div>
-          <div class="card">
-            <h3>Current GPA</h3>
-            <div class="stat-value" id="dashGpa">0.00</div>
-            <p class="stat-sub" id="dashStreak">0 pending tasks</p>
-          </div>
-          <div class="card" id="homeSyllabusCard">
-            <h3>Syllabus Progress</h3>
-            <div class="stat-value" id="homeSyllabusPercent">0%</div>
-            <p class="stat-sub" id="homeSyllabusSummary">0 of 0 chapters completed</p>
-            <div class="st-progress-track">
-              <div class="st-progress-fill" id="homeSyllabusBar" style="width: 0%;"></div>
+      <!-- =========================================================
+           VIEW 1A: HOME 12-COLUMN BENTO DASHBOARD
+           ========================================================= -->
+      <section id="sec-dashboard" class="view-section active" aria-label="Home Bento Dashboard">
+        <div class="bento-grid">
+          <!-- KPI Card 1: Completed Tasks -->
+          <article class="bento-card bento-span-3 kpi-card">
+            <div class="flex-between">
+              <span class="card-label">Tasks Completed</span>
+              <span class="badge-soft" id="kpiTaskDelta">+14%</span>
             </div>
-          </div>
-        </div>
-
-        <div class="two-col-grid">
-          <div class="card">
-            <h3>Upcoming Tasks</h3>
-            <ul id="homeUpcomingTasks" class="simple-list"></ul>
-          </div>
-          <div class="card">
-            <h3>Active Reminders &amp; Due Revisions</h3>
-            <ul id="homeActiveReminders" class="simple-list"></ul>
-          </div>
-        </div>
-      </section>
-
-      <!-- 2. Tasks & Kanban -->
-      <section id="tasks" class="section-view hidden" data-group="planning">
-        <div class="card">
-          <h2>Tasks &amp; Kanban</h2>
-          <form id="taskForm" class="inline-form">
-            <input type="text" id="taskTitleInput" placeholder="Task title..." required />
-            <input type="text" id="taskSubjectInput" placeholder="Subject..." />
-            <select id="taskDay">
-              <option value="Monday">Monday</option>
-              <option value="Tuesday">Tuesday</option>
-              <option value="Wednesday">Wednesday</option>
-              <option value="Thursday">Thursday</option>
-              <option value="Friday">Friday</option>
-              <option value="Saturday">Saturday</option>
-              <option value="Sunday">Sunday</option>
-            </select>
-            <input type="date" id="taskDueDate" />
-            <input type="number" id="taskDurationInput" placeholder="Mins" min="5" value="30" />
-            <button type="submit" class="btn-primary" id="saveTaskBtn">Save Task</button>
-          </form>
-        </div>
-        <div id="kanbanBoard" class="kanban-grid"></div>
-      </section>
-
-      <!-- 3. Study Timetable -->
-      <section id="timetable" class="section-view hidden" data-group="planning">
-        <div class="card">
-          <h2>Study Timetable</h2>
-          <p>Daily and weekly study slots with subject, time range, and location/note.</p>
-          <form id="ttSlotForm" class="tt-form-row">
-            <select id="ttDaySelect">
-              <option value="Monday">Monday</option>
-              <option value="Tuesday">Tuesday</option>
-              <option value="Wednesday">Wednesday</option>
-              <option value="Thursday">Thursday</option>
-              <option value="Friday">Friday</option>
-              <option value="Saturday">Saturday</option>
-              <option value="Sunday">Sunday</option>
-            </select>
-            <input type="text" id="ttSubjectInput" placeholder="Subject / Topic..." />
-            <input type="time" id="ttStartInput" />
-            <input type="time" id="ttEndInput" />
-            <input type="text" id="ttLocationInput" placeholder="Location / Focus Note (optional)" />
-            <button type="submit" class="btn-primary">+ Add Slot</button>
-          </form>
-          <p id="ttErrorMsg" class="tt-error" role="alert"></p>
-          <div class="tt-day-tabs" id="ttDayFilterBar">
-            <button type="button" class="tt-day-btn active" data-tt-day="All">Weekly (All Days)</button>
-            <button type="button" class="tt-day-btn" data-tt-day="Monday">Mon</button>
-            <button type="button" class="tt-day-btn" data-tt-day="Tuesday">Tue</button>
-            <button type="button" class="tt-day-btn" data-tt-day="Wednesday">Wed</button>
-            <button type="button" class="tt-day-btn" data-tt-day="Thursday">Thu</button>
-            <button type="button" class="tt-day-btn" data-tt-day="Friday">Fri</button>
-            <button type="button" class="tt-day-btn" data-tt-day="Saturday">Sat</button>
-            <button type="button" class="tt-day-btn" data-tt-day="Sunday">Sun</button>
-          </div>
-        </div>
-        <div id="ttSlotsContainer" class="tt-grid"></div>
-      </section>
-
-      <!-- 4. Calendar -->
-      <section id="calendar" class="section-view hidden" data-group="planning">
-        <div class="card">
-          <div class="calendar-header">
-            <h2 id="calendarMonthLabel">Study Calendar</h2>
-            <div class="calendar-nav">
-              <button type="button" class="btn-secondary" id="prevMonthBtn">&lt; Prev</button>
-              <button type="button" class="btn-secondary" id="todayMonthBtn">Today</button>
-              <button type="button" class="btn-secondary" id="nextMonthBtn">Next &gt;</button>
+            <div class="stat-value mt-2" id="kpiTasksCompleted">0 / 0</div>
+            <p class="muted mt-1" id="kpiTasksSub">Synced with MongoDB &amp; local cache</p>
+            <div class="kpi-spark-bar mt-2">
+              <div class="kpi-spark-fill" id="kpiTaskSpark" style="width: 50%"></div>
             </div>
-          </div>
-          <div id="calendarGrid" class="calendar-grid"></div>
-          <div class="calendar-summary-box">
-            <p id="calendarDaySummary" class="stat-sub"></p>
-            <div id="calendarDayTasks" class="calendar-task-list"></div>
-          </div>
-        </div>
-      </section>
-      <!-- Group 2 Sub-tabs: Courses & Study Material -->
-      <div class="subtab-bar hidden" id="subtabs-courses">
-        <button type="button" class="subtab-btn active" data-section="syllabus">Syllabus Tracker</button>
-        <button type="button" class="subtab-btn" data-section="notes">Notes &amp; AI Assistant</button>
-        <button type="button" class="subtab-btn" data-section="library">Material Library</button>
-        <button type="button" class="subtab-btn" data-section="assignments">Assignments</button>
-        <button type="button" class="subtab-btn" data-section="attendance">Attendance</button>
-        <button type="button" class="subtab-btn" data-section="gpa">GPA Calculator</button>
-      </div>
+          </article>
 
-      <!-- Syllabus Tracker -->
-      <section id="syllabus" class="section-view hidden" data-group="courses">
-        <div class="card">
-          <div class="st-top-bar">
-            <div>
-              <h2>Subject-wise Syllabus Tracker</h2>
-              <p id="stOverallText">Overall Progress: 0% (0 of 0 chapters completed)</p>
+          <!-- KPI Card 2: Syllabus Mastery -->
+          <article class="bento-card bento-span-3 kpi-card">
+            <div class="flex-between">
+              <span class="card-label">Syllabus Mastery</span>
+              <span class="badge-soft" id="kpiSyllabusBadge">On Track</span>
             </div>
-            <span id="stOverallBadge" class="st-badge">0%</span>
-          </div>
-          <div class="st-progress-track">
-            <div class="st-progress-fill" id="stOverallBar" style="width: 0%;"></div>
-          </div>
-          <form id="stSubjectForm" class="st-form-grid">
-            <input type="text" id="stSubjectName" placeholder="Subject name (e.g., Mathematics)" required />
-            <input type="text" id="stSubjectDesc" placeholder="Description (optional)" />
-            <button type="submit" class="btn-primary">+ Add Subject</button>
-          </form>
-          <p id="stSubjectError" class="st-error" role="alert"></p>
-          <div class="st-filter-row">
-            <input type="text" id="stSearchInput" placeholder="Search subject or chapter..." />
-            <select id="stStatusFilter">
-              <option value="all">All Status</option>
-              <option value="Not Started">Not Started</option>
-              <option value="In Progress">In Progress</option>
-              <option value="Completed">Completed</option>
-            </select>
-          </div>
-        </div>
-        <div id="stSubjectsContainer" class="st-subjects-grid"></div>
-      </section>
-
-      <!-- Notes & AI Assistant -->
-      <section id="notes" class="section-view hidden" data-group="courses">
-        <div class="card">
-          <h2>Notes Management</h2>
-          <form id="noteForm" class="stack-form">
-            <input type="text" id="noteTitleInput" placeholder="Note title..." required />
-            <input type="text" id="noteSubjectInput" placeholder="Subject..." />
-            <textarea id="noteContentInput" rows="4" placeholder="Write your study notes..." required></textarea>
-            <button type="submit" class="btn-primary">Save Note</button>
-          </form>
-          <div id="notesList" class="cards-list"></div>
-        </div>
-        <div class="card" id="ai-assistant">
-          <h3>AI Study Assistant</h3>
-          <div class="inline-form">
-            <input type="text" id="aiPromptInput" placeholder="Ask a topic or study question..." />
-            <button type="button" class="btn-primary" id="aiAskBtn">Generate Guide</button>
-          </div>
-          <div id="aiResponseBox" class="output-box"></div>
-        </div>
-      </section>
-
-      <!-- Material Library -->
-      <section id="library" class="section-view hidden" data-group="courses">
-        <div class="card">
-          <h2>Study Material Library</h2>
-          <p>Store PDFs, documents, links, and study resources subject-wise.</p>
-          <form id="matForm" class="p1-form-row">
-            <input type="text" id="matTitle" placeholder="Resource title (e.g., OS Notes PDF)" />
-            <input type="text" id="matSubject" placeholder="Subject (e.g., Operating Systems)" />
-            <select id="matType">
-              <option value="PDF">PDF</option>
-              <option value="Link">Link / URL</option>
-              <option value="Document">Document</option>
-              <option value="Notes">Notes</option>
-            </select>
-            <input type="text" id="matUrlOrNote" placeholder="URL or document/resource note" />
-            <button type="submit" class="btn-primary">+ Add Material</button>
-          </form>
-          <p id="matError" class="p1-error" role="alert"></p>
-          <div class="p1-filter-row">
-            <input type="text" id="matSearch" placeholder="Search title, subject, or resource..." />
-            <select id="matTypeFilter">
-              <option value="All">All Types</option>
-              <option value="PDF">PDF</option>
-              <option value="Link">Link / URL</option>
-              <option value="Document">Document</option>
-              <option value="Notes">Notes</option>
-            </select>
-          </div>
-        </div>
-        <div id="matListContainer" class="p1-grid"></div>
-      </section>
-
-      <!-- Assignments -->
-      <section id="assignments" class="section-view hidden" data-group="courses">
-        <div class="card">
-          <h2>Assignments</h2>
-          <form id="assignmentForm" class="inline-form">
-            <input type="text" id="assignmentTitleInput" placeholder="Assignment title..." required />
-            <input type="text" id="assignmentSubjectInput" placeholder="Subject..." />
-            <input type="date" id="assignmentDueInput" />
-            <button type="submit" class="btn-primary">Add Assignment</button>
-          </form>
-          <ul id="assignmentsList" class="simple-list"></ul>
-        </div>
-      </section>
-
-      <!-- Attendance -->
-      <section id="attendance" class="section-view hidden" data-group="courses">
-        <div class="card">
-          <h2>Attendance Tracker</h2>
-          <form id="attendanceForm" class="inline-form">
-            <input type="text" id="attSubjectInput" placeholder="Subject name..." required />
-            <input type="number" id="attAttendedInput" placeholder="Attended" min="0" required />
-            <input type="number" id="attTotalInput" placeholder="Total classes" min="1" required />
-            <button type="submit" class="btn-primary">Save Attendance</button>
-          </form>
-          <div id="attendanceList" class="cards-list"></div>
-        </div>
-      </section>
-
-      <!-- GPA Calculator -->
-      <section id="gpa" class="section-view hidden" data-group="courses">
-        <div class="card">
-          <h2>GPA Calculator</h2>
-          <form id="courseForm" class="inline-form">
-            <input type="text" id="courseNameInput" placeholder="Course name..." required />
-            <input type="number" id="courseCreditsInput" placeholder="Credits" step="0.5" min="0.5" required />
-            <input type="number" id="courseGradeInput" placeholder="Grade (0-10)" step="0.1" min="0" max="10" required />
-            <button type="submit" class="btn-primary">Add Course</button>
-          </form>
-          <div id="gpaSummary"></div>
-        </div>
-      </section>
-      <!-- Group 3 Sub-tabs: Exam Prep & Practice -->
-      <div class="subtab-bar hidden" id="subtabs-exams">
-        <button type="button" class="subtab-btn active" data-section="exams">Exam Planner</button>
-        <button type="button" class="subtab-btn" data-section="revisions">Revision Scheduler</button>
-        <button type="button" class="subtab-btn" data-section="flashcards">Flashcards &amp; Spaced Repetition</button>
-        <button type="button" class="subtab-btn" data-section="question-bank">Question Bank</button>
-        <button type="button" class="subtab-btn" data-section="mock-tests">Mock Test System</button>
-        <button type="button" class="subtab-btn" data-section="quiz">Quick Quiz &amp; Weak Topics</button>
-      </div>
-
-      <!-- Exam Planner -->
-      <section id="exams" class="section-view hidden" data-group="exams">
-        <div class="card">
-          <h2>Exam Preparation Planner</h2>
-          <p>Plan exam-wise preparation dates, remaining days, and topic checklists.</p>
-          <form id="examForm" class="p1-form-row">
-            <input type="text" id="examNameInput" placeholder="Exam name (e.g., Semester Exam)" />
-            <input type="text" id="examSubjectInput" placeholder="Subject (e.g., DBMS)" />
-            <input type="date" id="examDateInput" />
-            <input type="text" id="examTopicsInput" placeholder="Topics (comma separated)" />
-            <button type="submit" class="btn-primary">+ Add Exam Plan</button>
-          </form>
-          <p id="examError" class="p1-error" role="alert"></p>
-        </div>
-        <div id="examListContainer" class="p1-grid"></div>
-      </section>
-
-      <!-- Revision Scheduler -->
-      <section id="revisions" class="section-view hidden" data-group="exams">
-        <div class="card">
-          <h2>Revision Scheduler</h2>
-          <p>Automatic spaced revision schedule (+1, +3, +7, +14 days) for topics.</p>
-          <form id="revForm" class="p1-form-row">
-            <input type="text" id="revTopicInput" placeholder="Topic to revise..." />
-            <input type="text" id="revSubjectInput" placeholder="Subject..." />
-            <input type="date" id="revBaseDateInput" />
-            <select id="revIntervalPreset">
-              <option value="1,3,7,14">Auto (+1, +3, +7, +14 days)</option>
-              <option value="1,3,7">Auto (+1, +3, +7 days)</option>
-              <option value="2,5,10">Auto (+2, +5, +10 days)</option>
-            </select>
-            <button type="submit" class="btn-primary">+ Schedule Revision</button>
-          </form>
-          <p id="revError" class="p1-error" role="alert"></p>
-          <div class="p1-filter-row">
-            <select id="revStatusFilter">
-              <option value="all">All Topics</option>
-              <option value="due">Due / Pending Revisions</option>
-              <option value="completed">All Revisions Completed</option>
-            </select>
-          </div>
-        </div>
-        <div id="revListContainer" class="p1-grid"></div>
-      </section>
-
-      <!-- Flashcards & Spaced Repetition -->
-      <section id="flashcards" class="section-view hidden" data-group="exams">
-        <div class="card">
-          <h2>Flashcards &amp; Spaced Repetition</h2>
-          <p>Create custom flashcards and review due cards using spaced repetition intervals.</p>
-          <form id="fcCreateForm" class="p1-form-row">
-            <input type="text" id="fcSubjectInput" placeholder="Subject (e.g., OS)" />
-            <input type="text" id="fcFrontInput" placeholder="Front / Question or Term" />
-            <input type="text" id="fcBackInput" placeholder="Back / Answer or Definition" />
-            <button type="submit" class="btn-primary">+ Add Flashcard</button>
-          </form>
-          <p id="fcError" class="p1-error" role="alert"></p>
-        </div>
-        <div id="flashcardsContainer" class="p1-grid"></div>
-      </section>
-
-      <!-- Question Bank -->
-      <section id="question-bank" class="section-view hidden" data-group="exams">
-        <div class="card">
-          <h2>Subject-wise Question Bank</h2>
-          <p>Store practice questions by subject, difficulty, and topic.</p>
-          <form id="qbForm" class="p1-form-row">
-            <input type="text" id="qbSubjectInput" placeholder="Subject..." />
-            <input type="text" id="qbTopicInput" placeholder="Topic..." />
-            <select id="qbDifficultyInput">
-              <option value="Easy">Easy</option>
-              <option value="Medium">Medium</option>
-              <option value="Hard">Hard</option>
-            </select>
-            <input type="text" id="qbQuestionInput" placeholder="Question text..." />
-            <input type="text" id="qbAnswerInput" placeholder="Model answer / key point..." />
-            <button type="submit" class="btn-primary">+ Add Question</button>
-          </form>
-          <p id="qbError" class="p1-error" role="alert"></p>
-        </div>
-        <div id="qbListContainer" class="p1-grid"></div>
-      </section>
-
-      <!-- Mock Test System -->
-      <section id="mock-tests" class="section-view hidden" data-group="exams">
-        <div class="card">
-          <h2>Mock Test System</h2>
-          <p>Create and take full practice tests and record scores.</p>
-          <form id="mockTestForm" class="p1-form-row">
-            <input type="text" id="mockTitleInput" placeholder="Mock test title..." />
-            <input type="text" id="mockSubjectInput" placeholder="Subject..." />
-            <input type="number" id="mockScoreInput" placeholder="Score obtained" min="0" />
-            <input type="number" id="mockTotalInput" placeholder="Total marks" min="1" value="100" />
-            <button type="submit" class="btn-primary">+ Log Mock Test</button>
-          </form>
-          <p id="mockError" class="p1-error" role="alert"></p>
-        </div>
-        <div id="mockTestsContainer" class="p1-grid"></div>
-      </section>
-
-      <!-- Quick Quiz & Weak Topics -->
-      <section id="quiz" class="section-view hidden" data-group="exams">
-        <div class="card">
-          <h2>Quick Practice Quiz</h2>
-          <div id="quizContainer"></div>
-        </div>
-        <div class="card" id="quiz-analysis">
-          <h3>Quiz Performance &amp; Weak Topics</h3>
-          <form id="qaRecordForm" class="p1-form-row">
-            <input type="text" id="qaSubjectInput" placeholder="Subject..." />
-            <input type="text" id="qaTopicInput" placeholder="Topic..." />
-            <input type="number" id="qaCorrectInput" placeholder="Correct" min="0" />
-            <input type="number" id="qaTotalInput" placeholder="Total questions" min="1" />
-            <button type="submit" class="btn-primary">+ Record Quiz Result</button>
-          </form>
-          <p id="qaError" class="p1-error" role="alert"></p>
-          <div id="quizAnalysisContainer" class="p1-grid"></div>
-        </div>
-      </section>
-      <!-- Group 4 Sub-tabs: Analytics & AI Suite -->
-      <div class="subtab-bar hidden" id="subtabs-analytics">
-        <button type="button" class="subtab-btn active" data-section="analytics">Progress Analytics</button>
-        <button type="button" class="subtab-btn" data-section="pomodoro-analytics">Pomodoro Analytics</button>
-        <button type="button" class="subtab-btn" data-section="ai-suite">AI Study Suite</button>
-      </div>
-
-      <!-- Progress Analytics -->
-      <section id="analytics" class="section-view hidden" data-group="analytics">
-        <div class="card">
-          <h2>Progress Analytics</h2>
-          <div id="analyticsSummary"></div>
-        </div>
-      </section>
-
-      <!-- Pomodoro Analytics -->
-      <section id="pomodoro-analytics" class="section-view hidden" data-group="analytics">
-        <div class="card">
-          <h2>Pomodoro Analytics</h2>
-          <p>Analyze completed focus sessions, total focus time, and daily distribution.</p>
-          <form id="pomoLogForm" class="p1-form-row">
-            <input type="text" id="pomoSubjectInput" placeholder="Subject / Session tag..." />
-            <input type="number" id="pomoMinutesInput" placeholder="Minutes" min="5" value="25" />
-            <button type="submit" class="btn-primary">+ Log Focus Session</button>
-          </form>
-          <div id="pomodoroAnalyticsContainer" class="p1-grid"></div>
-        </div>
-      </section>
-
-      <!-- AI Study Suite -->
-      <section id="ai-suite" class="section-view hidden" data-group="analytics">
-        <div class="card">
-          <h2>AI Study Suite</h2>
-          <div class="p1-form-row">
-            <input type="text" id="aiSuiteSubjectInput" placeholder="Subject / Topic (e.g., Operating Systems)" />
-            <input type="number" id="aiSuiteDaysInput" placeholder="Days available" min="1" max="180" value="7" />
-            <button type="button" class="btn-primary" id="genStudyPlanBtn">Generate Study Plan</button>
-            <button type="button" class="btn-secondary" id="genRecommendationsBtn">Smart Recommendations</button>
-          </div>
-          <div class="stack-form">
-            <textarea id="aiSourceNotesInput" rows="4" placeholder="Paste or type notes to summarize or generate practice questions..."></textarea>
-            <div class="inline-form">
-              <button type="button" class="btn-primary" id="genNotesSummaryBtn">Summarize Notes</button>
-              <button type="button" class="btn-secondary" id="genQuestionsFromNotesBtn">Generate Questions from Notes</button>
+            <div class="stat-value mt-2" id="kpiSyllabusPct">0%</div>
+            <p class="muted mt-1" id="kpiSyllabusSub">0 topics completed</p>
+            <div class="kpi-spark-bar mt-2">
+              <div class="kpi-spark-fill pink" id="kpiSyllabusSpark" style="width: 57%"></div>
             </div>
-          </div>
-          <div id="aiSuiteOutput" class="output-box"></div>
+          </article>
+
+          <!-- KPI Card 3: Current SGPA -->
+          <article class="bento-card bento-span-3 kpi-card">
+            <div class="flex-between">
+              <span class="card-label">Current SGPA</span>
+              <span class="badge-soft">Sem 5</span>
+            </div>
+            <div class="stat-value mt-2" id="kpiGpaVal">8.95</div>
+            <p class="muted mt-1" id="kpiGpaSub">Credit-weighted grade average</p>
+            <div class="kpi-spark-bar mt-2">
+              <div class="kpi-spark-fill" id="kpiGpaSpark" style="width: 89%"></div>
+            </div>
+          </article>
+
+          <!-- KPI Card 4: Deep Focus Logged -->
+          <article class="bento-card bento-span-3 kpi-card">
+            <div class="flex-between">
+              <span class="card-label">Deep Focus Logged</span>
+              <span class="badge-soft">Pomodoro</span>
+            </div>
+            <div class="stat-value mt-2" id="kpiFocusMins">125m</div>
+            <p class="muted mt-1" id="kpiFocusSub">Focused study blocks completed</p>
+            <div class="kpi-spark-bar mt-2">
+              <div class="kpi-spark-fill pink" id="kpiFocusSpark" style="width: 72%"></div>
+            </div>
+          </article>
+
+          <!-- Subject Performance Bars -->
+          <article class="bento-card bento-span-5 analytics-card">
+            <div class="flex-between">
+              <div>
+                <h3 class="card-title">Subject Mastery &amp; Progress</h3>
+                <p class="muted">Syllabus completion per core subject</p>
+              </div>
+              <span class="accent-pill">Breakdown</span>
+            </div>
+            <div id="dashboardSubjectBars" class="bars-stack mt-3"></div>
+          </article>
+
+          <!-- Radial Progress Rings -->
+          <article class="bento-card bento-span-4 rings-card">
+            <div class="flex-between">
+              <div>
+                <h3 class="card-title">Momentum Rings</h3>
+                <p class="muted">Tasks &amp; syllabus completion rate</p>
+              </div>
+              <span class="badge-soft">Live</span>
+            </div>
+            <div class="rings-row mt-3">
+              <div class="ring-box">
+                <div class="radial-ring" id="taskRadialRing" style="--pct: 50">
+                  <span id="taskRadialLabel">50%</span>
+                </div>
+                <span class="ring-caption">Tasks Done</span>
+              </div>
+              <div class="ring-box">
+                <div class="radial-ring pink" id="syllabusRadialRing" style="--pct: 57">
+                  <span id="syllabusRadialLabel">57%</span>
+                </div>
+                <span class="ring-caption">Syllabus</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Upcoming Exams Snapshot -->
+          <article class="bento-card bento-span-3 upcoming-exams-card">
+            <div class="flex-between">
+              <div>
+                <h3 class="card-title">Upcoming Exams</h3>
+                <p class="muted">Countdown</p>
+              </div>
+              <button type="button" class="mini-btn" data-jump="exams">View All</button>
+            </div>
+            <ul id="dashboardExamList" class="clean-list mt-3"></ul>
+          </article>
+
+          <!-- 28-Day Consistency Heatmap -->
+          <article class="bento-card bento-span-7 heatmap-card">
+            <div class="flex-between">
+              <div>
+                <h3 class="card-title">28-Day Study Consistency Heatmap</h3>
+                <p class="muted">Daily study intensity across the last 4 weeks</p>
+              </div>
+              <div class="heatmap-legend" aria-label="Intensity legend">
+                <span class="muted">Less</span>
+                <i class="hm-cell lvl-0"></i>
+                <i class="hm-cell lvl-1"></i>
+                <i class="hm-cell lvl-2"></i>
+                <i class="hm-cell lvl-3"></i>
+                <i class="hm-cell lvl-4"></i>
+                <span class="muted">More</span>
+              </div>
+            </div>
+            <div id="weeklyHeatmapGrid" class="heatmap-grid mt-3"></div>
+            <div class="heatmap-footer mt-2 flex-between">
+              <span class="muted">Click any cell to log or cycle study intensity</span>
+              <span class="badge-soft" id="heatmapActiveDaysBadge">28 / 28 Active Days</span>
+            </div>
+          </article>
+
+          <!-- Priority Tasks & Quick Actions -->
+          <article class="bento-card bento-span-5 priority-tasks-card">
+            <div class="flex-between">
+              <div>
+                <h3 class="card-title">Today's Priority Queue</h3>
+                <p class="muted">Toggle status or jump to full planner</p>
+              </div>
+              <button type="button" class="mini-btn" data-jump="tasks">+ Manage</button>
+            </div>
+            <ul id="dashboardTaskPreview" class="clean-list mt-3"></ul>
+            <div class="dashboard-quick-strip mt-3">
+              <button type="button" class="mini-btn" data-jump="focus">Start 25m Focus</button>
+              <button type="button" class="mini-btn" data-jump="flashcards">Practice Cards</button>
+              <button type="button" class="mini-btn" data-jump="assistant">Ask AI</button>
+            </div>
+          </article>
         </div>
       </section>
 
-      <!-- Group 5 Sub-tabs: Productivity & Motivation -->
-      <div class="subtab-bar hidden" id="subtabs-productivity">
-        <button type="button" class="subtab-btn active" data-section="timer">Focus Timer</button>
-        <button type="button" class="subtab-btn" data-section="habits">Study Habit Tracker</button>
-        <button type="button" class="subtab-btn" data-section="milestones">Goal Milestones</button>
-        <button type="button" class="subtab-btn" data-section="reminders">Smart Reminders</button>
-        <button type="button" class="subtab-btn" data-section="break-reminder">Break Reminder</button>
-        <button type="button" class="subtab-btn" data-section="achievements">Achievement System</button>
-      </div>
+      <!-- =========================================================
+           VIEW 1B: STUDY ANALYTICS & STREAK
+           ========================================================= -->
+      <section id="sec-analytics" class="view-section" aria-label="Study Analytics and Streak">
+        <div class="bento-grid">
+          <article class="bento-card bento-span-7">
+            <div class="flex-between">
+              <div>
+                <h3 class="card-title">Weekly Study Velocity</h3>
+                <p class="muted">Hours studied per day across the week</p>
+              </div>
+              <span class="accent-pill" id="weeklyTotalHoursPill">26.0 hrs / wk</span>
+            </div>
+            <div id="weeklyVelocityBars" class="bars-stack mt-3"></div>
+          </article>
 
-      <!-- Focus Timer -->
-      <section id="timer" class="section-view hidden" data-group="productivity">
-        <div class="card">
-          <h2>Focus Timer</h2>
-          <div class="stat-value" id="focusTimerDisplay">25:00</div>
-          <div class="inline-form">
-            <button type="button" class="btn-primary" id="startTimerBtn">Start</button>
-            <button type="button" class="btn-secondary" id="pauseTimerBtn">Pause</button>
-            <button type="button" class="btn-secondary" id="resetTimerBtn">Reset</button>
-          </div>
+          <article class="bento-card bento-span-5">
+            <div class="flex-between">
+              <div>
+                <h3 class="card-title">Streak &amp; Readiness Summary</h3>
+                <p class="muted">Cross-module academic telemetry</p>
+              </div>
+              <span class="badge-soft">Sem 5</span>
+            </div>
+            <div class="stats-mini-grid mt-3">
+              <div class="mini-stat-box">
+                <span class="muted">Active Streak</span>
+                <strong id="analyticsStreakVal">12 Days</strong>
+              </div>
+              <div class="mini-stat-box">
+                <span class="muted">Flashcards Ready</span>
+                <strong id="analyticsFlashcardCount">0 Cards</strong>
+              </div>
+              <div class="mini-stat-box">
+                <span class="muted">Quiz Best Score</span>
+                <strong id="analyticsQuizBest">0 / 3</strong>
+              </div>
+              <div class="mini-stat-box">
+                <span class="muted">Scheduled Exams</span>
+                <strong id="analyticsExamCount">0 Exams</strong>
+              </div>
+            </div>
+          </article>
+        </div>
+      </section>
+      <!-- =========================================================
+           VIEW 2A: TASKS & ASSIGNMENTS
+           ========================================================= -->
+      <section id="sec-tasks" class="view-section" aria-label="Tasks and Assignments">
+        <div class="bento-grid">
+          <article class="bento-card bento-span-5">
+            <div class="flex-between">
+              <div>
+                <h3 class="card-title">Create Task / Assignment</h3>
+                <p class="muted">Syncs with MongoDB `/api/tasks` &amp; local storage</p>
+              </div>
+              <span class="badge-soft">CRUD</span>
+            </div>
+            <form id="taskForm" class="stack-form mt-3">
+              <div>
+                <label for="taskTitleInput">Task or Assignment Title</label>
+                <input
+                  type="text"
+                  id="taskTitleInput"
+                  placeholder="e.g. Solve DFA &amp; PDA minimization problems"
+                  required
+                />
+              </div>
+
+              <div class="grid-2">
+                <div>
+                  <label for="taskSubjectInput">Subject</label>
+                  <input type="text" id="taskSubjectInput" placeholder="e.g. TCS, DBMS, OS" required />
+                </div>
+                <div>
+                  <label for="taskPriorityInput">Priority Level</label>
+                  <select id="taskPriorityInput">
+                    <option value="High">High Priority</option>
+                    <option value="Medium" selected>Medium Priority</option>
+                    <option value="Low">Low Priority</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div>
+                  <label for="taskDueDateInput">Due Date</label>
+                  <input type="date" id="taskDueDateInput" />
+                </div>
+                <div>
+                  <label for="taskTypeInput">Category</label>
+                  <select id="taskTypeInput">
+                    <option value="Study Task">Study Task</option>
+                    <option value="Assignment">Assignment</option>
+                    <option value="Lab Record">Lab Record</option>
+                  </select>
+                </div>
+              </div>
+
+              <button type="submit" class="btn-primary">Save Task</button>
+            </form>
+          </article>
+
+          <article class="bento-card bento-span-7">
+            <div class="flex-between">
+              <div>
+                <h3 class="card-title">Task &amp; Assignment Queue</h3>
+                <p class="muted">Filter by status, mark complete, or delete items</p>
+              </div>
+              <select id="taskFilterSelect" class="compact-select" aria-label="Filter tasks">
+                <option value="all">All Tasks</option>
+                <option value="pending">Pending Only</option>
+                <option value="completed">Completed Only</option>
+              </select>
+            </div>
+            <ul id="fullTaskList" class="clean-list mt-3"></ul>
+          </article>
         </div>
       </section>
 
-      <!-- Study Habit Tracker -->
-      <section id="habits" class="section-view hidden" data-group="productivity">
-        <div class="card">
-          <h2>Study Habit Tracker</h2>
-          <p>Build daily study habits and track completion streaks.</p>
-          <form id="habitForm" class="p1-form-row">
-            <input type="text" id="habitNameInput" placeholder="Habit (e.g., Revise notes 30 mins daily)" />
-            <input type="number" id="habitTargetInput" placeholder="Target days/wk" min="1" max="7" value="7" />
-            <button type="submit" class="btn-primary">+ Add Habit</button>
-          </form>
-          <p id="habitError" class="p1-error" role="alert"></p>
-        </div>
-        <div id="habitsContainer" class="p1-grid"></div>
-      </section>
-
-      <!-- Goal Milestones -->
-      <section id="milestones" class="section-view hidden" data-group="productivity">
-        <div class="card">
-          <h2>Goal Milestones</h2>
-          <p>Break big study goals into smaller milestones and track completion.</p>
-          <form id="milestoneForm" class="p1-form-row">
-            <input type="text" id="milestoneGoalInput" placeholder="Main goal (e.g., Complete DSA Syllabus)" />
-            <input type="text" id="milestoneStepInput" placeholder="Sub-milestone step..." />
-            <input type="date" id="milestoneTargetDate" />
-            <button type="submit" class="btn-primary">+ Add Milestone</button>
-          </form>
-          <p id="milestoneError" class="p1-error" role="alert"></p>
-        </div>
-        <div id="milestonesContainer" class="p1-grid"></div>
-      </section>
-
-      <!-- Smart Reminders -->
-      <section id="reminders" class="section-view hidden" data-group="productivity">
-        <div class="card">
-          <h2>Smart Reminders</h2>
-          <form id="reminderForm" class="inline-form">
-            <input type="text" id="reminderTitleInput" placeholder="Reminder note..." required />
-            <input type="date" id="reminderDateInput" required />
-            <button type="submit" class="btn-primary">Add Reminder</button>
-          </form>
-          <ul id="remindersList" class="simple-list"></ul>
+      <!-- =========================================================
+           VIEW 2B: DAILY STUDY TIMETABLE
+           ========================================================= -->
+      <section id="sec-timetable" class="view-section" aria-label="Daily Study Timetable">
+        <div class="bento-grid">
+          <article class="bento-card bento-span-12">
+            <div class="flex-between flex-wrap-block">
+              <div>
+                <h3 class="card-title">Daily Study Timetable</h3>
+                <p class="muted">Plan time-blocked lectures, self-study &amp; lab revision slots</p>
+              </div>
+              <form id="timetableForm" class="inline-form">
+                <input type="text" id="ttTimeInput" placeholder="07:00 AM - 08:30 AM" required />
+                <input type="text" id="ttSubjectInput" placeholder="Subject / Study Block" required />
+                <button type="submit" class="btn-primary">Add Slot</button>
+              </form>
+            </div>
+            <div id="timetableGrid" class="timetable-grid mt-3"></div>
+          </article>
         </div>
       </section>
 
-      <!-- Break Reminder -->
-      <section id="break-reminder" class="section-view hidden" data-group="productivity">
-        <div class="card">
-          <h2>Break Reminder</h2>
-          <p>Configure study break intervals and take timely rest reminders.</p>
-          <div class="p1-form-row">
-            <label for="breakIntervalSelect">Break Interval:</label>
-            <select id="breakIntervalSelect">
-              <option value="25">Every 25 mins (5 min break)</option>
-              <option value="45">Every 45 mins (10 min break)</option>
-              <option value="60">Every 60 mins (15 min break)</option>
-            </select>
-            <button type="button" class="btn-primary" id="toggleBreakReminderBtn">Enable Break Reminder</button>
-            <button type="button" class="btn-secondary" id="triggerBreakNowBtn">Take Break Now</button>
-          </div>
-          <div id="breakReminderStatus" class="output-box"></div>
+      <!-- =========================================================
+           VIEW 3A: SUBJECT SYLLABUS TRACKER
+           ========================================================= -->
+      <section id="sec-syllabus" class="view-section" aria-label="Subject Syllabus Tracker">
+        <div class="bento-grid">
+          <article class="bento-card bento-span-12">
+            <div class="flex-between flex-wrap-block">
+              <div>
+                <h3 class="card-title">Subject Syllabus Tracker</h3>
+                <p class="muted">Track units &amp; chapters across subjects and update mastery</p>
+              </div>
+              <form id="syllabusForm" class="inline-form">
+                <input type="text" id="sylSubjectInput" placeholder="Subject (e.g. TCS)" required />
+                <input type="text" id="sylTopicInput" placeholder="Unit / Topic Name" required />
+                <button type="submit" class="btn-primary">Add Topic</button>
+              </form>
+            </div>
+            <ul id="syllabusList" class="clean-list mt-3"></ul>
+          </article>
         </div>
       </section>
 
-      <!-- Achievement System -->
-      <section id="achievements" class="section-view hidden" data-group="productivity">
-        <div class="card">
-          <h2>Achievement System</h2>
-          <p>Earn badges and milestones as you complete tasks, syllabus chapters, and study sessions.</p>
-          <div id="achievementsContainer" class="p1-grid"></div>
-        </div>
-      </section>
-      <!-- Group 6 Sub-tabs: Profile & Data Management -->
-      <div class="subtab-bar hidden" id="subtabs-data">
-        <button type="button" class="subtab-btn active" data-section="profile">Profile &amp; Goals</button>
-        <button type="button" class="subtab-btn" data-section="accounts-sync">Sync &amp; Accounts</button>
-        <button type="button" class="subtab-btn" data-section="backup">JSON Backup, Restore &amp; Reports</button>
-      </div>
-
-      <!-- Profile & Goals -->
-      <section id="profile" class="section-view hidden" data-group="data">
-        <div class="card">
-          <h2>Profile &amp; Goals</h2>
-          <form id="profileForm" class="inline-form">
-            <input type="text" id="profileNameInput" placeholder="Student name" />
-            <input type="number" id="dailyGoalInput" placeholder="Daily goal (mins)" min="10" value="120" />
-            <input type="number" id="weeklyGoalInput" placeholder="Weekly goal (mins)" min="30" value="600" />
-            <button type="submit" class="btn-primary">Save Profile</button>
-          </form>
+      <!-- =========================================================
+           VIEW 3B: MATERIAL & NOTES LIBRARY
+           ========================================================= -->
+      <section id="sec-materials" class="view-section" aria-label="Material and Notes Library">
+        <div class="bento-grid">
+          <article class="bento-card bento-span-12">
+            <div class="flex-between flex-wrap-block">
+              <div>
+                <h3 class="card-title">Material &amp; Notes Library</h3>
+                <p class="muted">Bookmark lecture notes, reference links, PDFs &amp; guides</p>
+              </div>
+              <form id="materialForm" class="inline-form">
+                <input type="text" id="matTitleInput" placeholder="Resource Title / Topic Note" required />
+                <input type="url" id="matLinkInput" placeholder="https://example.com/notes" required />
+                <button type="submit" class="btn-primary">Save Resource</button>
+              </form>
+            </div>
+            <ul id="materialList" class="clean-list mt-3"></ul>
+          </article>
         </div>
       </section>
 
-      <!-- Sync & Accounts -->
-      <section id="accounts-sync" class="section-view hidden" data-group="data">
-        <div class="card">
-          <h2>Sync &amp; Accounts</h2>
-          <p>Switch between student profiles/accounts and sync local data with the server.</p>
-          <form id="accountSwitchForm" class="p1-form-row">
-            <input type="text" id="accountNameInput" placeholder="Student account name (e.g., Aditi)" />
-            <input type="text" id="accountRoleInput" placeholder="Class / Stream (e.g., TY BSc CS)" />
-            <button type="submit" class="btn-primary">Switch / Create Account</button>
-            <button type="button" class="btn-secondary" id="syncNowBtn">Sync Data Now</button>
-          </form>
-          <div id="accountsListContainer" class="p1-grid"></div>
+      <!-- =========================================================
+           VIEW 4A: EXAM COUNTDOWN PLANNER
+           ========================================================= -->
+      <section id="sec-exams" class="view-section" aria-label="Exam Countdown Planner">
+        <div class="bento-grid">
+          <article class="bento-card bento-span-12">
+            <div class="flex-between flex-wrap-block">
+              <div>
+                <h3 class="card-title">Exam Countdown Planner</h3>
+                <p class="muted">Monitor days remaining for upcoming university &amp; practical exams</p>
+              </div>
+              <form id="examForm" class="inline-form">
+                <input type="text" id="examSubjectInput" placeholder="Exam Subject / Paper" required />
+                <input type="date" id="examDateInput" required />
+                <button type="submit" class="btn-primary">Add Exam</button>
+              </form>
+            </div>
+            <ul id="examList" class="clean-list mt-3"></ul>
+          </article>
         </div>
       </section>
 
-      <!-- JSON Backup, Restore & Reports -->
-      <section id="backup" class="section-view hidden" data-group="data">
-        <div class="card">
-          <h2>JSON Backup, Restore &amp; Reports</h2>
-          <div class="inline-form">
-            <button type="button" class="btn-primary" id="downloadJsonBtn">Download JSON Backup</button>
-            <label class="btn-secondary" for="restoreJsonInput">Restore JSON</label>
-            <input type="file" id="restoreJsonInput" accept="application/json" class="hidden" />
-            <button type="button" class="btn-secondary" id="exportCsvBtn">Export CSV</button>
-            <button type="button" class="btn-secondary" id="printPdfBtn">Print / Save PDF</button>
-          </div>
+      <!-- =========================================================
+           VIEW 4B: SPACED REVISION SCHEDULER
+           ========================================================= -->
+      <section id="sec-revision" class="view-section" aria-label="Spaced Revision Scheduler">
+        <div class="bento-grid">
+          <article class="bento-card bento-span-12">
+            <div class="flex-between flex-wrap-block">
+              <div>
+                <h3 class="card-title">Spaced Revision Scheduler</h3>
+                <p class="muted">Schedule active reviews across Day 1, Day 3, Day 7 &amp; Pre-Exam cycles</p>
+              </div>
+              <form id="revisionForm" class="inline-form">
+                <input type="text" id="revTopicInput" placeholder="Topic to Revise" required />
+                <select id="revCycleInput">
+                  <option value="Day 1 Review">Day 1 Review</option>
+                  <option value="Day 3 Review">Day 3 Review</option>
+                  <option value="Day 7 Review">Day 7 Review</option>
+                  <option value="Pre-Exam Final">Pre-Exam Final</option>
+                </select>
+                <button type="submit" class="btn-primary">Schedule</button>
+              </form>
+            </div>
+            <ul id="revisionList" class="clean-list mt-3"></ul>
+          </article>
+        </div>
+      </section>
+      <!-- =========================================================
+           VIEW 5A: ACTIVE RECALL FLASHCARDS
+           ========================================================= -->
+      <section id="sec-flashcards" class="view-section" aria-label="Active Recall Flashcards">
+        <div class="bento-grid">
+          <article class="bento-card bento-span-7">
+            <div class="flex-between">
+              <div>
+                <h3 class="card-title">Active Recall Flashcard Deck</h3>
+                <p class="muted">Tap the card to flip between question/term and answer</p>
+              </div>
+              <button type="button" class="mini-btn" id="nextFlashcardBtn">Next Card →</button>
+            </div>
+            <div class="flashcard-stage mt-3" id="flashcardBox" tabindex="0" role="button">
+              <div class="flex-between">
+                <span class="badge-soft" id="flashcardTag">Concept</span>
+                <span class="muted" id="flashcardCounter">1 / 3</span>
+              </div>
+              <p class="flashcard-text" id="flashcardText">Click card to flip answer</p>
+              <small class="muted">Press Space/Enter or tap card to toggle Question / Answer</small>
+            </div>
+          </article>
+
+          <article class="bento-card bento-span-5">
+            <div class="flex-between">
+              <div>
+                <h3 class="card-title">Create New Flashcard</h3>
+                <p class="muted">Save definitions, theorems &amp; quick study prompts</p>
+              </div>
+              <span class="badge-soft">+ Deck</span>
+            </div>
+            <form id="flashcardForm" class="stack-form mt-3">
+              <div>
+                <label for="fcFrontInput">Question / Term</label>
+                <input
+                  type="text"
+                  id="fcFrontInput"
+                  placeholder="e.g. Pumping Lemma for Regular Languages"
+                  required
+                />
+              </div>
+              <div>
+                <label for="fcBackInput">Answer / Key Definition</label>
+                <input
+                  type="text"
+                  id="fcBackInput"
+                  placeholder="e.g. Used to prove a language is not regular"
+                  required
+                />
+              </div>
+              <button type="submit" class="btn-primary">Add Flashcard</button>
+            </form>
+          </article>
         </div>
       </section>
 
-      <!-- Group 7 Sub-tabs: Settings & Quality -->
-      <div class="subtab-bar hidden" id="subtabs-settings">
-        <button type="button" class="subtab-btn active" data-section="quality-suite">Preferences, Security &amp; Quality</button>
-      </div>
-
-      <!-- Settings & Quality -->
-      <section id="quality-suite" class="section-view hidden" data-group="settings">
-        <div class="card">
-          <h2>Settings &amp; Quality</h2>
-          <p>Manage language (EN/MR), theme mode, notifications, privacy/security, accessibility, error logs, performance &amp; final tests.</p>
-          <ul class="simple-list">
-            <li><strong>Language &amp; Theme:</strong> Use sidebar toggles for EN/MR and Dark/Light Mode.</li>
-            <li><strong>Notifications, Privacy &amp; Accessibility:</strong> Browser alerts, skip-to-content link, keyboard focus rings, and local storage safeguards active.</li>
-          </ul>
-          <div class="inline-form" style="margin-top: 12px;">
-            <button type="button" class="btn-primary" id="runFinalTestsBtn">Run Final Module Test</button>
-            <button type="button" class="btn-secondary" id="checkStorageStatsBtn">Performance &amp; Cache Info</button>
-            <button type="button" class="btn-secondary" id="clearErrorLogBtn">Clear Error Log</button>
-          </div>
-          <div id="qualityReportBox" class="output-box"></div>
+      <!-- =========================================================
+           VIEW 5B: QUESTION BANK & MOCK TEST
+           ========================================================= -->
+      <section id="sec-quiz" class="view-section" aria-label="Question Bank and Mock Test">
+        <div class="bento-grid">
+          <article class="bento-card bento-span-12">
+            <div class="flex-between flex-wrap-block">
+              <div>
+                <h3 class="card-title">Question Bank &amp; Instant Mock Test</h3>
+                <p class="muted">Practice CS &amp; study questions with immediate answer feedback</p>
+              </div>
+              <span class="accent-pill" id="quizScoreBadge">Score: 0</span>
+            </div>
+            <div id="quizContainer" class="mt-3"></div>
+          </article>
         </div>
       </section>
+
+      <!-- =========================================================
+           VIEW 6A: POMODORO FOCUS TIMER
+           ========================================================= -->
+      <section id="sec-focus" class="view-section" aria-label="Pomodoro Focus Timer">
+        <div class="bento-grid">
+          <article class="bento-card bento-span-12">
+            <div class="flex-between flex-wrap-block">
+              <div>
+                <h3 class="card-title">Deep Focus Pomodoro Timer</h3>
+                <p class="muted">25-minute focused study block with automatic focus-minute logging</p>
+              </div>
+              <span class="badge-soft" id="timerModeBadge">25m Focus Session</span>
+            </div>
+            <div class="timer-display mt-3" id="pomodoroDisplay">25:00</div>
+            <div class="card-btn-row mt-3">
+              <button type="button" class="btn-primary" id="startTimerBtn">Start Focus</button>
+              <button type="button" class="mini-btn" id="pauseTimerBtn">Pause</button>
+              <button type="button" class="mini-btn" id="resetTimerBtn">Reset</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           VIEW 6B: SEMESTER SGPA / CGPA CALCULATOR
+           ========================================================= -->
+      <section id="sec-gpa" class="view-section" aria-label="Semester SGPA and CGPA Calculator">
+        <div class="bento-grid">
+          <article class="bento-card bento-span-12">
+            <div class="flex-between flex-wrap-block">
+              <div>
+                <h3 class="card-title">Semester SGPA / CGPA Calculator</h3>
+                <p class="muted">Add subjects, credits &amp; grade points to calculate live SGPA</p>
+              </div>
+              <span class="accent-pill" id="liveGpaResult">SGPA: 8.95</span>
+            </div>
+            <form id="gpaForm" class="inline-form mt-3">
+              <input type="text" id="gpaSubjectInput" placeholder="Subject Name" required />
+              <input type="number" id="gpaCreditsInput" placeholder="Credits" min="1" max="10" value="4" required />
+              <select id="gpaGradeInput">
+                <option value="10">O (10)</option>
+                <option value="9" selected>A+ (9)</option>
+                <option value="8">A (8)</option>
+                <option value="7">B+ (7)</option>
+                <option value="6">B (6)</option>
+              </select>
+              <button type="submit" class="btn-primary">Add Subject</button>
+            </form>
+            <ul id="gpaCourseList" class="clean-list mt-3"></ul>
+          </article>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           VIEW 7A: AI STUDY ASSISTANT
+           ========================================================= -->
+      <section id="sec-assistant" class="view-section" aria-label="AI Study Assistant">
+        <div class="bento-grid">
+          <article class="bento-card bento-span-12">
+            <div class="flex-between flex-wrap-block">
+              <div>
+                <h3 class="card-title">AI Study Planner Assistant</h3>
+                <p class="muted">Ask for a 7-day revision plan, exam strategy, focus tips &amp; topic summaries</p>
+              </div>
+              <span class="badge-soft">Smart Coach</span>
+            </div>
+            <div id="aiChatLog" class="ai-chat-box mt-3" role="log" aria-live="polite">
+              <div class="ai-msg bot">
+                Hello! Ask me for a 7-day exam revision plan, Pomodoro strategy, or key study tips.
+              </div>
+            </div>
+            <form id="aiChatForm" class="inline-form mt-3">
+              <input type="text" id="aiPromptInput" placeholder="Ask study assistant..." required />
+              <button type="submit" class="btn-primary">Ask AI</button>
+            </form>
+          </article>
+        </div>
+      </section>
+
+      <!-- =========================================================
+           VIEW 7B: JSON BACKUP & RESTORE
+           ========================================================= -->
+      <section id="sec-backup" class="view-section" aria-label="JSON Backup and Restore">
+        <div class="bento-grid">
+          <article class="bento-card bento-span-12">
+            <div class="flex-between flex-wrap-block">
+              <div>
+                <h3 class="card-title">JSON Backup &amp; Restore</h3>
+                <p class="muted">Download a full JSON snapshot of your workspace or restore from a JSON backup</p>
+              </div>
+              <span class="badge-soft">Portability</span>
+            </div>
+            <div class="card-btn-row mt-3">
+              <button type="button" class="btn-primary" id="exportJsonBtn">Download JSON Backup</button>
+              <label class="file-upload-btn">
+                <span>Restore from JSON File</span>
+                <input type="file" id="importJsonInput" accept=".json" hidden />
+              </label>
+              <button type="button" class="mini-btn danger-btn" id="resetDemoDataBtn">Reset Demo Data</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <footer class="app-footer mt-3">
+        <span class="muted">StudySphere Academic Command Center — Built by Aditi Ramesh Wagh</span>
+      </footer>
     </main>
   </div>
 
-  </section>
-  </main>
-</div>
+  <!-- =========================================================
+       STUDENT LOGIN / REGISTER MODAL
+       ========================================================= -->
+  <div id="authModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal glass-card">
+      <div class="flex-between">
+        <h3 id="authModalTitle">Student Account</h3>
+        <button type="button" id="closeAuthModalBtn" class="mini-btn" aria-label="Close modal">✕</button>
+      </div>
 
-<footer class="app-footer">
-  <p>&copy; 2026 Aditi Ramesh Wagh. All rights reserved.</p>
-</footer>
+      <div class="card-btn-row mt-2">
+        <button type="button" id="tabLoginBtn" class="mini-btn btn-primary">Login</button>
+        <button type="button" id="tabRegisterBtn" class="mini-btn">Register</button>
+        <button type="button" id="logoutAuthBtn" class="mini-btn hidden">Logout</button>
+      </div>
 
-<script src="app.js"></script>
+      <form id="authForm" class="stack-form mt-3">
+        <div id="authNameField" class="hidden">
+          <label for="authNameInput">Full Name</label>
+          <input type="text" id="authNameInput" placeholder="Aditi Ramesh Wagh" />
+        </div>
+
+        <div>
+          <label for="authEmailInput">Email</label>
+          <input type="email" id="authEmailInput" placeholder="student@college.edu" required />
+        </div>
+
+        <div>
+          <label for="authPasswordInput">Password</label>
+          <input type="password" id="authPasswordInput" placeholder="Password (min 4 chars)" required />
+        </div>
+
+        <div id="authSemesterField" class="hidden">
+          <label for="authSemesterInput">Semester / Class</label>
+          <input type="text" id="authSemesterInput" placeholder="TY BSc CS — Sem 5" />
+        </div>
+
+        <p id="authErrorMsg" class="form-error" role="alert"></p>
+
+        <div class="flex-between mt-2">
+          <span id="authStatusLabel" class="muted">Guest Study Mode</span>
+          <button type="submit" id="authSubmitBtn" class="btn-primary">Login</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
 </body>
 </html>
