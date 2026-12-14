@@ -79,9 +79,7 @@ SWYNEX-Core-App-Screens/
 
 
 
-
 # Task 4: Backend Integration & MongoDB Atlas Persistence
-
 
 In Task 4 of the SWYNEX App Development Internship, **StudySphere** was upgraded from a frontend-only prototype to a full-stack web application powered by **Node.js**, **Express.js**, and **MongoDB Atlas**.
 
@@ -118,19 +116,18 @@ In Task 4 of the SWYNEX App Development Internship, **StudySphere** was upgraded
 
 ### Running the Full-Stack App Locally
 
-1. Navigate to the backend folder and install dependencies:
+1. Navigate to the `backend` folder and install dependencies:
    ```bash
    cd backend
    npm install
 ```
+2. create a backend/.env file...
    ```env
-   PORT=5000
-   MONGODB_URI=<your_mongodb_atlas_uri>
+PORT=5000
+MONGODB_URI=<your_mongodb_atlas_uri>
 ```
-   2. Create a `backend/.env` file with your MongoDB connection string and port (`PORT=5000`, `MONGODB_URI=<your_mongodb_atlas_uri>`).
-3. Start the server:
-   ```bash
-   node server.js
-   ```
-   4. Open `http://localhost:5000` in your browser.
-   
+3. start the server:
+```bash
+node server.js
+``` 
+4.open http://localhost:5000 in your browser
