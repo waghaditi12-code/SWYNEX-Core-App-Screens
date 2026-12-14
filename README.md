@@ -82,7 +82,6 @@ SWYNEX-Core-App-Screens/
 
 # Task 4: Backend Integration & MongoDB Atlas Persistence
 
----
 
 In Task 4 of the SWYNEX App Development Internship, **StudySphere** was upgraded from a frontend-only prototype to a full-stack web application powered by **Node.js**, **Express.js**, and **MongoDB Atlas**.
 
