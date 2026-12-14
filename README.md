@@ -76,3 +76,61 @@ SWYNEX-Core-App-Screens/
 ├── package-lock.json
 ├── .gitignore
 └── README.md
+
+
+
+
+## Task 4: Backend Integration & MongoDB Atlas Persistence
+
+In Task 4 of the SWYNEX App Development Internship, **StudySphere** was upgraded from a frontend-only prototype to a full-stack web application powered by **Node.js**, **Express.js**, and **MongoDB Atlas**.
+
+### What Was Built & Integrated
+
+* **RESTful API Architecture:** Implemented modular Express routes, controllers, and Mongoose models under `backend/` for tasks, notes, assignments, attendance, courses, exams, study materials, reminders, revisions, syllabus, timetable, and user profile.
+* **Cloud Database Connectivity:** Connected the Express server (`localhost:5000`) to **MongoDB Atlas** using environment variables (`.env`) for persistent cloud storage across modules.
+* **Frontend-to-Backend Sync:** Updated `app.js` and `index.html` to communicate with backend endpoints (`/api/tasks`, `/api/notes`, `/api/assignments`, `/api/attendance`, `/api/courses`, etc.) alongside responsive layout refinements.
+* **API Verification & Testing:** Verified live JSON responses and MongoDB persistence across endpoints using browser DevTools and REST route checks.
+
+### Updated Tech Stack
+
+* **Frontend:** HTML5, CSS3, Vanilla JavaScript
+* **Backend:** Node.js, Express.js, REST APIs
+* **Database:** MongoDB Atlas (Mongoose)
+* **Tools:** VS Code, Git, GitHub, Chrome DevTools
+
+### Key API Endpoints
+
+| Module | Endpoint |
+| :--- | :--- |
+| Tasks | `/api/tasks` |
+| Notes | `/api/notes` |
+| Assignments | `/api/assignments` |
+| Attendance | `/api/attendance` |
+| Courses | `/api/courses` |
+| Exams | `/api/exams` |
+| Materials | `/api/materials` |
+| Timetable | `/api/timetables` |
+| Syllabus | `/api/syllabuses` |
+| Revisions | `/api/revisions` |
+| Reminders | `/api/reminders` |
+| Profile | `/api/profile` |
+
+### Running the Full-Stack App Locally
+
+1. Navigate to the backend folder and install dependencies:
+   ```bash
+   cd backend
+   npm install
+```
+   ```env
+   PORT=5000
+   MONGODB_URI=<your_mongodb_atlas_uri>
+```
+   2. Create a `backend/.env` file with your MongoDB connection string and port (`PORT=5000`, `MONGODB_URI=<your_mongodb_atlas_uri>`).
+3. Start the server:
+   ```bash
+   node server.js
+   ```
+   4. Open `http://localhost:5000` in your browser.
+   
+
