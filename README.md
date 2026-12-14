@@ -76,11 +76,7 @@ SWYNEX-Core-App-Screens/
 ├── package-lock.json
 ├── .gitignore
 └── README.md
-
-
-
-
-
+```
 
 
 ## Task 4: Backend Integration & MongoDB Atlas Persistence
